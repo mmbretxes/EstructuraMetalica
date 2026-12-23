@@ -6,16 +6,17 @@ Todo en español y con coma decimal: pantallas, mensajes, nombres de archivos y 
 
 ## Al terminar cualquier cambio
 
-1. `python herramientas/pruebas.py` pasa todas las pruebas (`python herramientas/pruebas.py viguetas uniones`, solo esos grupos y las generales). Tiene que salir sin fallos.
+1. `python herramientas/pruebas.py` pasa todas las pruebas (`python herramientas/pruebas.py viguetas uniones`, solo esos grupos y las generales). También comprueba que `index.html` arranca sin errores. Tiene que salir sin fallos.
 2. Si se ha tocado `js/` o `css/`: `python herramientas/version.py`. Cambia la fecha visible y el `?v=` de `index.html`; sin eso el navegador puede seguir usando los archivos viejos.
 3. Decir al usuario qué versión debe ver arriba a la derecha.
 
-Lo que se dibuja no lo cubren las pruebas: hay que verlo en el navegador.
+Lo que se dibuja y el manejo de la interfaz (ratón, menús, paneles) no lo cubren las pruebas: hay que probarlo en el navegador.
 
 ## Código
 
 - Todos los `js/*.js` se cargan con `<script>` y comparten el ámbito global: **no repetir nombres de nivel superior** entre archivos. Un archivo nuevo se añade a `index.html` y a `pruebas.html`.
 - Reparto: `modelo.js` (datos y deshacer), `calculo.js` (matricial 3D), `visor.js` (3D general), `vista-union.js` (3D de una unión), `app.js` y `panel-*.js` (interfaz), `pruebas-*.js` (pruebas). El resto son módulos de cálculo por tema: `acero`, `uniones`, `cartelas`, `viguetas`, `celosia`, `anclajes`, `placas`, `cimentacion`, `viento`, `nieve`…
+- Vistas por tres nudos (`vistas.js`, `panel-vistas.js`): con «Solo este plano» activo, `vis.aisla` limita el dibujo. Todo lo que se dibuje o se pueda pinchar se filtra con `vis.veNudo(id)` y `vis.veBarra(id)`.
 - Los cambios del modelo van dentro de `M.cambiar(fn)`, que guarda para deshacer y vacía `M._memo`.
 - Los módulos de cálculo no usan funciones de la interfaz: para dar formato a números, `_fx(v, d)`, no `fix`.
 - Muchas líneas llevan varias sentencias: no insertar `//` en medio, usar `/* */`.

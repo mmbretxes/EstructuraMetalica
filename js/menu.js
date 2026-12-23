@@ -38,7 +38,7 @@ function menuNudo(id, x, y) {
     { t: 'Añadir carga…', f: () => { fc.t = 'nudo'; fc.ver = 'hip'; fc.edit = 0; ponerModo('cargas'); } },
     { t: `Empezar una barra en N${id}`, f: () => { usar('barra'); if (M.nudo(id)) desde = ultimo = id; refrescar(); } },
     ...(ns.length === 2 ? [{ t: 'Cercha entre los dos nudos…', f: abrirCatalogo }] : []),
-    { t: 'Plano de trabajo en este nudo', f: () => ponerPlano(vis.plano.tipo, M.pos(id)[PLANOS[vis.plano.tipo].n]) },
+    { t: 'Plano de trabajo en este nudo', f: () => planoEnNudo(id) }, ...opVista(),
     { t: 'Mover o copiar…', f: abrirMover }, { t: 'Copiar su plano…', f: () => empezarCopia() }, { sep: 1 }, opBorrar(ns, bs), ...opSalir(),
   ], x, y);
 }
@@ -63,7 +63,7 @@ function menuBarra(id, x, y) {
     ...(tir ? [] : [{ t: 'Dividir por la mitad', f: () => dividirSel(2) }]),
     ...(uno ? [] : [{ t: 'Unir las alineadas en una barra', f: unirSel }]), ...(bs.some(p => p.bs.length > 1) ? [{ t: 'Separar en tramos', f: separarSel }] : []),
     { t: bs.length > 2 ? `Reparto de barras sobre B${b.id}…` : 'Reparto (selecciona 3 barras o más)', no: bs.length < 3, f: () => empezarReparto(id) },
-    { t: 'Mover o copiar…', f: abrirMover }, { t: 'Copiar su plano…', f: () => empezarCopia() }, { sep: 1 }, opBorrar(ns, bs), ...opSalir(),
+    ...opVista(), { t: 'Mover o copiar…', f: abrirMover }, { t: 'Copiar su plano…', f: () => empezarCopia() }, { sep: 1 }, opBorrar(ns, bs), ...opSalir(),
   ], x, y);
 }
 function opBorrar(ns, bs) {
@@ -81,14 +81,14 @@ function menuVacio(x, y) {
     { t: 'Seleccionar', on: herr === 'sel', tecla: 'S', f: () => usar('sel') }, { t: 'Dibujar nudos', on: herr === 'nudo', tecla: 'N', f: () => usar('nudo') }, { t: 'Dibujar barras', on: herr === 'barra', tecla: 'B', f: () => usar('barra') },
     { sep: 1 },
     { t: 'Deshacer', tecla: 'Ctrl+Z', no: !M.pasado.length, f: deshacer }, { t: 'Rehacer', tecla: 'Ctrl+Y', no: !M.futuro.length, f: () => M.rehacer() },
-    { t: 'Seleccionar todo', tecla: 'Ctrl+A', no: !M.nudos.length, f: todo }, { t: 'Encuadrar', tecla: 'F', f: () => vis.encuadrar() },
+    { t: 'Seleccionar todo', tecla: 'Ctrl+A', no: !M.nudos.length, f: todo }, { t: 'Encuadrar', tecla: 'F', f: () => vis.encuadrar() }, { t: 'Vista por tres nudos…', no: M.nudos.length < 3, f: empezarVista },
     { t: 'Nave…', f: empezarNave }, { t: 'Cercha…', f: abrirCatalogo }, { t: 'Cruces de San Andrés…', no: M.nudos.length < 4, f: empezarCruz }, { t: 'Copiar plano…', no: !M.nudos.length, f: () => empezarCopia() },
   ], x, y);
 }
 /* Clic derecho en el dibujo: con una barra a medias la suelta; si no, abre el menú */
 function clicDerecho(x, y, cx, cy) {
   if (herr === 'tomar') return salirTomar();
-  if (['reparto', 'copia', 'cercha', 'cruz', 'nave'].includes(herr)) return usar('sel');
+  if (['reparto', 'copia', 'cercha', 'cruz', 'nave', 'vista'].includes(herr)) return usar('sel');
   if (desde) return soltarBarra();
   const n = vis.nudoElegido(x, y), b = !n && vis.barraBajo(x, y, true);
   if (n) menuNudo(n.id, cx, cy); else if (b) menuBarra(b.id, cx, cy); else menuVacio(cx, cy);

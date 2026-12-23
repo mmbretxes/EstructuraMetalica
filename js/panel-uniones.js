@@ -223,10 +223,10 @@ function tablaUniones() {
 }
 
 /* ---------- En el modelo ---------- */
-vis.extras = () => { const v = viendoUniones() && resUniones(); return [...cartelasVisor(), ...anclajesVisor(), ...viguetasVisor(), ...(v ? [...v.lista.flatMap(solidosUnion), ...resCelosia().lista.flatMap(solidosCelosia)] : [])]; };
+vis.extras = () => { const v = viendoUniones() && resUniones(); return [...cartelasVisor(), ...anclajesVisor(), ...viguetasVisor(), ...(v ? [...v.lista.filter(r => todasUnion(r.J).some(q => vis.veBarra(q.b.id))).flatMap(solidosUnion), ...resCelosia().lista.filter(r => r.J.br.some(q => vis.veBarra(q.b.id))).flatMap(solidosCelosia)] : [])]; };
 const _capaUniones = vis.capaCalculo;
 vis.capaCalculo = function (g, lin, txt) {
-  if (!viendoUniones()) return _capaUniones.call(this, g, lin, txt); const v = resUniones(); if (!v) return; const de = new Map(); for (const r of [...v.lista, ...resViguetas().lista, ...resCelosia().lista, ...resAnclajes().lista]) { const a = de.get(r.id); if (!a || (a.cumple && !r.cumple) || (a.cumple === r.cumple && r.eta > a.eta)) de.set(r.id, r); } const l = [...de.values()], pocas = l.length <= 60; // si en un nudo hay dos uniones, manda la peor
+  if (!viendoUniones()) return _capaUniones.call(this, g, lin, txt); const v = resUniones(); if (!v) return; const de = new Map(); for (const r of [...v.lista, ...resViguetas().lista, ...resCelosia().lista, ...resAnclajes().lista]) { const a = de.get(r.id); if (!a || (a.cumple && !r.cumple) || (a.cumple === r.cumple && r.eta > a.eta)) de.set(r.id, r); } const l = [...de.values()].filter(r => vis.veNudo(r.id)), pocas = l.length <= 60; // si en un nudo hay dos uniones, manda la peor
   for (const r of l) { const q = vis.proyectar(r.J.O); if (!q) continue; const c = !r.cumple ? '#c62828' : r.eta > 0.9 ? '#b26a00' : '#2e7d32'; g.beginPath(); g.arc(q[0], q[1], 8, 0, 7); g.strokeStyle = c; g.lineWidth = 2.5; g.stroke(); if (pocas || !r.cumple || sel.nudos.has(r.id)) txt(`${pctAcero(r.eta)} %`, q[0], q[1] + 18, c, 'center'); }
   txt('Uniones · rojo: no cumple · ámbar: más del 90 % · verde: cumple', 120, 20, '#37474f');
 };

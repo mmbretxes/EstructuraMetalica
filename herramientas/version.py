@@ -10,8 +10,10 @@ from pathlib import Path
 try:
     from zoneinfo import ZoneInfo
     ahora = datetime.now(ZoneInfo('Europe/Madrid'))   # en la nube el reloj va en UTC
-except Exception:
-    ahora = datetime.now()                            # Windows sin datos de zonas horarias: hora local
+except Exception:                                     # sin datos de zonas horarias
+    if sys.platform != 'win32':
+        raise SystemExit('Faltan los datos de zonas horarias y la hora saldría mal. Instálelos: pip install tzdata')
+    ahora = datetime.now()                            # en Windows vale la hora local
 
 sys.stdout.reconfigure(encoding='utf-8')
 archivo = Path(__file__).resolve().parent.parent / 'index.html'

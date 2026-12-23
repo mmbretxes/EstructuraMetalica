@@ -74,8 +74,8 @@ const COL_ACERO = { mal: [0.85, 0.13, 0.11], justo: [0.93, 0.66, 0.15], bien: [0
 vis.colorDe = b => { if (!viendoAcero()) return null; const r = resAcero().de.get(b.pz); return !r ? COL_ACERO.no : !r.cumple ? COL_ACERO.mal : r.eta > 0.9 ? COL_ACERO.justo : COL_ACERO.bien; };
 const _capaAcero = vis.capaCalculo;
 vis.capaCalculo = function (g, lin, txt) {
-  if (!viendoAcero()) return _capaAcero.call(this, g, lin, txt); const v = resAcero(), pocas = v.barras.length <= 60;
-  for (const z of M.piezas()) { const r = v.de.get(z.pz); if (!r || !(pocas || !r.cumple || sel.barras.has(z.id))) continue; const q = vis.proyectar(V.mul(V.add(M.pos(z.i), M.pos(z.j)), 0.5)); if (q) txt(`${pctAcero(r.eta)} %`, q[0], q[1] - 6, r.cumple ? '#1b5e20' : '#c62828', 'center'); }
+  if (!viendoAcero()) return _capaAcero.call(this, g, lin, txt); const v = resAcero(), ve = M.piezas().filter(z => vis.veBarra(z.id)), pocas = ve.length <= 60;
+  for (const z of ve) { const r = v.de.get(z.pz); if (!r || !(pocas || !r.cumple || sel.barras.has(z.id))) continue; const q = vis.proyectar(V.mul(V.add(M.pos(z.i), M.pos(z.j)), 0.5)); if (q) txt(`${pctAcero(r.eta)} %`, q[0], q[1] - 6, r.cumple ? '#1b5e20' : '#c62828', 'center'); }
   txt('Rojo: no cumple · ámbar: más del 90 % · verde: cumple', 120, 20, '#37474f');
 };
 

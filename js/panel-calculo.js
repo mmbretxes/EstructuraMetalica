@@ -9,9 +9,9 @@ function casosCalculo() {
   return [...hipotesisActivas(M).map(h => ({ clave: 'h' + h.id, nombre: h.nombre, tipo: 'Hipótesis', t: [[h.id, 1]] })), ...C.map((c, i) => ({ clave: 'c' + (i + 1), nombre: `${i + 1}. ${c.tipo}: ${textoComb(c)}`, tipo: c.tipo, t: c.t }))];
 }
 /* Lo que influye en los esfuerzos: todo el modelo menos la cimentación */
-const claveEstructura = () => { const d = { ...M.datos() }; delete d.cim; delete d.nombre; delete d.ace; delete d.uni; d.nudos = d.nudos.map(({ uni, cel, vig, ...n }) => n); d.barras = d.barras.map(({ ac, ani, anj, ...b }) => b); return JSON.stringify(d); };
+const claveEstructura = () => { const d = { ...M.datos() }; delete d.cim; delete d.nombre; delete d.ace; delete d.uni; delete d.vistas; d.nudos = d.nudos.map(({ uni, cel, vig, ...n }) => n); d.barras = d.barras.map(({ ac, ani, anj, ...b }) => b); return JSON.stringify(d); };
 /* Lo que influye en la cimentación: todo menos los datos de la comprobación de perfiles y de las uniones */
-const claveCimentacion = () => { const d = { ...M.datos() }; delete d.ace; delete d.uni; d.nudos = d.nudos.map(({ uni, cel, vig, ...n }) => n); d.barras = d.barras.map(({ ac, ani, anj, ...b }) => b); return JSON.stringify(d); };
+const claveCimentacion = () => { const d = { ...M.datos() }; delete d.ace; delete d.uni; delete d.vistas; d.nudos = d.nudos.map(({ uni, cel, vig, ...n }) => n); d.barras = d.barras.map(({ ac, ani, anj, ...b }) => b); return JSON.stringify(d); };
 function lanzarCalculo() {
   cal.error = ''; cal.R = null; cal.va = true; cal.cache.clear(); const bt = $('#pCal [data-cal=calcular]'), av = $('#estCal'); if (bt) bt.disabled = true; if (av) av.textContent = 'Calculando…'; // desde el editor de uniones, el panel puede no estar
   setTimeout(() => {
@@ -42,7 +42,7 @@ function maximosPiezas() {
   cal.R.P.E.forEach((e, i) => { const d = D[i], r = o.get(e.z.pz) || { max: Array(6).fill(-Infinity), min: Array(6).fill(Infinity) }; (d.S || d.max).forEach(f => f.forEach((v, j) => { r.max[j] = Math.max(r.max[j], v); })); (d.S || d.min).forEach(f => f.forEach((v, j) => { r.min[j] = Math.min(r.min[j], v); })); o.set(e.z.pz, r); });
   cal.cache.set(k, o); return o;
 }
-function despMax(c) { let m = 0, n = null; for (const q of M.nudos) { const d = V.len([0, 1, 2].map(k => c.u[cal.R.P.dof(q.id, k)])); if (d > m) { m = d; n = q.id; } } return { m, n }; }
+function despMax(c, ve = () => true) { let m = 0, n = null; for (const q of M.nudos) { if (!ve(q.id)) continue; const d = V.len([0, 1, 2].map(k => c.u[cal.R.P.dof(q.id, k)])); if (d > m) { m = d; n = q.id; } } return { m, n }; }
 function flechaMax(c) { const k = 'fl' + c.clave; if (cal.cache.has(k)) return cal.cache.get(k); let r = { f: 0, L: 1, pz: null, rel: Infinity }; for (const z of M.piezas()) { if (esTirante(z.sec)) continue; const f = flechaPieza(cal.R, z.pz, c); if (f.f > 1e-9 && f.L / f.f < r.rel) r = { ...f, pz: z.pz, id: z.id, rel: f.L / f.f }; } cal.cache.set(k, r); return r; }
 
 function panelCalculo() {
@@ -97,13 +97,13 @@ vis.capaCalculo = function (g, lin, txt) {
   if (modo !== 'calc' || !valido()) return; const R = cal.R, c = casoVer(), pr = p => vis.proyectar(p);
   const [a, b] = vis.limites(), tam = V.len(V.sub(b, a)) || 1;
   if (cal.mag === 'def') {
-    if (!c) return; const D = datosVista(); let mx = 0; for (const n of M.nudos) mx = Math.max(mx, V.len([0, 1, 2].map(k => c.u[R.P.dof(n.id, k)]))); if (!mx) return; const k = 0.06 * tam / mx * cal.escala;
-    R.P.E.forEach((e, i) => { const d = D[i], P = d.x.map((x, j) => pr(V.add(V.add(e.A, V.mul(e.R[0], x)), V.mul(V.add(V.add(V.mul(e.R[0], d.d[j][0]), V.mul(e.R[1], d.d[j][1])), V.mul(e.R[2], d.d[j][2])), k)))); g.strokeStyle = C_DEF; g.lineWidth = e.tir ? 1.4 : 2.2; g.setLineDash(e.tir && !c.activos.has(e.k) ? [4, 4] : []); g.beginPath(); P.forEach((q, j) => { if (q) j ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]); }); g.stroke(); g.setLineDash([]); });
-    const dm = despMax(c), n = dm.n && M.nudo(dm.n); if (n) { const q = pr([n.x, n.y, n.z].map((v, j) => v + c.u[R.P.dof(n.id, j)] * k)); if (q) txt(`${fix(dm.m * 1000, 1)} mm`, q[0] + 8, q[1] - 10, C_DEF); }
+    if (!c) return; const D = datosVista(); const dm = despMax(c, i => vis.veNudo(i)), mx = dm.m; if (!mx) return; const k = 0.06 * tam / mx * cal.escala;
+    R.P.E.forEach((e, i) => { if (!vis.veBarra(e.z.id)) return; const d = D[i], P = d.x.map((x, j) => pr(V.add(V.add(e.A, V.mul(e.R[0], x)), V.mul(V.add(V.add(V.mul(e.R[0], d.d[j][0]), V.mul(e.R[1], d.d[j][1])), V.mul(e.R[2], d.d[j][2])), k)))); g.strokeStyle = C_DEF; g.lineWidth = e.tir ? 1.4 : 2.2; g.setLineDash(e.tir && !c.activos.has(e.k) ? [4, 4] : []); g.beginPath(); P.forEach((q, j) => { if (q) j ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]); }); g.stroke(); g.setLineDash([]); });
+    const n = dm.n && M.nudo(dm.n); if (n) { const q = pr([n.x, n.y, n.z].map((v, j) => v + c.u[R.P.dof(n.id, j)] * k)); if (q) txt(`${fix(dm.m * 1000, 1)} mm`, q[0] + 8, q[1] - 10, C_DEF); }
     txt(`Desplazamientos ampliados ×${fix(k, 0)}`, 120, 20, C_DEF); return;
   }
   if (cal.mag === 'R') {
-    const L = c ? [c] : casosEnv(), ids = [...L[0].reac.keys()]; let mx = 0; const v = i => c ? c.reac.get(i) : [0, 1, 2, 3, 4, 5].map(k => { const a2 = L.map(q => q.reac.get(i)[k]); const hi = Math.max(...a2), lo = Math.min(...a2); return Math.abs(hi) >= Math.abs(lo) ? hi : lo; });
+    const L = c ? [c] : casosEnv(), ids = [...L[0].reac.keys()].filter(i => vis.veNudo(i)); let mx = 0; const v = i => c ? c.reac.get(i) : [0, 1, 2, 3, 4, 5].map(k => { const a2 = L.map(q => q.reac.get(i)[k]); const hi = Math.max(...a2), lo = Math.min(...a2); return Math.abs(hi) >= Math.abs(lo) ? hi : lo; });
     ids.forEach(i => { mx = Math.max(mx, V.len(v(i).slice(0, 3))); });
     for (const i of ids) {
       const r = v(i), n = M.nudo(i), P = [n.x, n.y, n.z], F = r.slice(0, 3), l = V.len(F), q = pr(P); if (!q) continue;
@@ -115,10 +115,10 @@ vis.capaCalculo = function (g, lin, txt) {
   }
   const j = IMAG[cal.mag], D = datosVista(), dir = e => cal.mag === 'Vy' ? e.R[1] : cal.mag === 'Mz' ? V.mul(e.R[1], -1) : e.R[2]; let mx = 1e-9;
   const solo0 = cal.solo && piezasSel().length ? new Set(piezasSel().map(p => p.pz)) : null;
-  D.forEach((d, i) => { if (!solo0 || solo0.has(R.P.E[i].z.pz)) (d.S ? [d.S] : [d.max, d.min]).forEach(L => L.forEach(f => { mx = Math.max(mx, Math.abs(f[j])); })); });
-  const sel1 = piezasSel(), pocas = M.piezas().length <= 40, et = new Map(), fin = [], solo = cal.solo && sel1.length ? new Set(sel1.map(p => p.pz)) : null;
+  D.forEach((d, i) => { if (vis.veBarra(R.P.E[i].z.id) && (!solo0 || solo0.has(R.P.E[i].z.pz))) (d.S ? [d.S] : [d.max, d.min]).forEach(L => L.forEach(f => { mx = Math.max(mx, Math.abs(f[j])); })); });
+  const sel1 = piezasSel(), pocas = M.piezas().filter(p => vis.veBarra(p.id)).length <= 40, et = new Map(), fin = [], solo = cal.solo && sel1.length ? new Set(sel1.map(p => p.pz)) : null;
   R.P.E.forEach((e, i) => {
-    if (solo && !solo.has(e.z.pz)) return; const d = D[i]; for (const [L, col] of d.S ? [[d.S, C_DIAG]] : [[d.max, C_DIAG], [d.min, C_MIN]]) {
+    if (!vis.veBarra(e.z.id) || (solo && !solo.has(e.z.pz))) return; const d = D[i]; for (const [L, col] of d.S ? [[d.S, C_DIAG]] : [[d.max, C_DIAG], [d.min, C_MIN]]) {
       const pts = d.x.map((x, k) => { const P = V.add(e.A, V.mul(e.R[0], x)), q = pr(P); if (!q) return null; const o = pr(V.add(P, V.mul(dir(e), L[k][j] / mx * 42 * cal.escala / vis.esc(q[2])))); return o && [q, o, L[k][j]]; }).filter(Boolean); if (pts.length < 2) continue;
       g.fillStyle = col === C_DIAG ? 'rgba(21,101,192,.13)' : 'rgba(198,40,40,.10)'; g.beginPath(); pts.forEach(([q], k) => k ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])); for (let k = pts.length - 1; k >= 0; k--) g.lineTo(pts[k][1][0], pts[k][1][1]); g.closePath(); g.fill();
       g.strokeStyle = col; g.lineWidth = 1.5; g.beginPath(); pts.forEach(([, o], k) => k ? g.lineTo(o[0], o[1]) : g.moveTo(o[0], o[1])); g.stroke();

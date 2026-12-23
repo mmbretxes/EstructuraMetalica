@@ -76,6 +76,8 @@ function mallaBarra(tri, arista, sec, e, a, b, ci, cj, ti, tj, color) {
 }
 
 const PLANOS = { XY: { n: 2, u: 0, v: 1 }, XZ: { n: 1, u: 0, v: 2 }, YZ: { n: 0, u: 1, v: 2 } };
+/* Plano de trabajo como punto, normal y dos direcciones: {tipo: 'libre', p, n, u, v} o {tipo: 'XY', cota} */
+function ejesTrabajo(q) { if (q.tipo === 'libre') return q; const k = PLANOS[q.tipo], e = i => [0, 1, 2].map(j => j === i ? 1 : 0); return { p: V.mul(e(k.n), q.cota), n: e(k.n), u: e(k.u), v: e(k.v) }; }
 const NARANJA = [0.93, 0.45, 0.08], NARANJA_CSS = '#e0660a';
 
 class Visor {
@@ -85,7 +87,7 @@ class Visor {
     this.plano = { tipo: 'XY', cota: 0 };
     this.op = { solido: true, rejilla: true, nudos: true, barras: false, secciones: false, ejes: false };
     this.sel = { nudos: new Set(), barras: new Set() };
-    this.previo = null; this.resalte = null; this.reparto = null; this.guia = null; this.ventana = null; this.sucio = true; this._pend = false;
+    this.previo = null; this.resalte = null; this.reparto = null; this.guia = null; this.trio = null; this.aisla = null; this.ventana = null; this.sucio = true; this._pend = false;
     this.gl = lienzoGL.getContext('webgl', { antialias: true });
     if (this.gl) this._iniciarGL();
     lienzoGL.addEventListener('webglcontextlost', e => e.preventDefault());
@@ -137,10 +139,20 @@ class Visor {
     return this.cam.orto ? { o: V.add(B.ojo, d), d: B.f } : { o: B.ojo, d: V.norm(V.add(V.mul(B.f, this.cam.dist), d)) };
   }
   enPlano(x, y) {
-    const { o, d } = this.rayo(x, y), k = PLANOS[this.plano.tipo].n; if (Math.abs(d[k]) < 0.03) return null;
-    const t = (this.plano.cota - o[k]) / d[k]; if (!this.cam.orto && t < 0) return null;
-    const p = V.add(o, V.mul(d, t)); p[k] = this.plano.cota; return p.every(v => Math.abs(v) < 1e4) ? p : null;
+    const { o, d } = this.rayo(x, y), L = ejesTrabajo(this.plano), c = V.dot(d, L.n); if (Math.abs(c) < 0.03) return null;
+    const t = V.dot(V.sub(L.p, o), L.n) / c; if (!this.cam.orto && t < 0) return null;
+    const p = V.add(o, V.mul(d, t)); if (this.plano.tipo !== 'libre') p[PLANOS[this.plano.tipo].n] = this.plano.cota; return p.every(v => Math.abs(v) < 1e4) ? p : null;
   }
+  /* Punto del plano de trabajo llevado al paso de ajuste s; en un plano libre se mide desde su primer nudo */
+  ajustar(p, s) {
+    if (this.plano.tipo !== 'libre') { const { u, v } = PLANOS[this.plano.tipo], q = [...p]; for (const k of [u, v]) q[k] = Math.round(q[k] / s) * s; return q; }
+    const L = this.plano, r = V.sub(p, L.p), a = k => Math.round(V.dot(r, k) / s) * s; return V.add(L.p, V.add(V.mul(L.u, a(L.u)), V.mul(L.v, a(L.v))));
+  }
+  /* Con la vista limitada a un plano, lo que hay en él: {nudos, barras}; null si se ve todo */
+  visibles() { const pl = this.aisla; if (!pl) return null; const q = this._visibles; return q && q.pl === pl && q.de === this.m._memo && q.de ? q : (this._visibles = { ...this.m.enPlano(pl), pl, de: this.m._memo }); }
+  veNudo(id) { const v = this.visibles(); return !v || v.nudos.has(id); }
+  veBarra(id) { const v = this.visibles(); return !v || v.barras.has(id); }
+  mirar(yaw, pitch) { Object.assign(this.cam, { yaw, pitch, orto: true }); this.encuadrar(); }
   orbitar(dx, dy) { const c = this.cam; c.yaw = (c.yaw - dx * 0.4) % 360; c.pitch = Math.max(-90, Math.min(90, c.pitch + dy * 0.4)); this.pedir(); }
   desplazar(dx, dy) { const B = this.base(), s = this.esc(this.cam.dist); this.cam.obj = V.add(this.cam.obj, V.add(V.mul(B.r, -dx / s), V.mul(B.u, dy / s))); this.pedir(); }
   zoom(f, x, y) {
@@ -154,7 +166,7 @@ class Visor {
   }
   limites() {
     const a = [1e9, 1e9, 1e9], b = [-1e9, -1e9, -1e9];
-    for (const n of this.m.nudos) [n.x, n.y, n.z].forEach((v, k) => { a[k] = Math.min(a[k], v); b[k] = Math.max(b[k], v); });
+    for (const n of this.m.nudos) if (this.veNudo(n.id)) [n.x, n.y, n.z].forEach((v, k) => { a[k] = Math.min(a[k], v); b[k] = Math.max(b[k], v); });
     const g = this.guia && this.guia.marco ? this.guia.lineas : []; for (const l of g) for (const p of l) p.forEach((v, k) => { a[k] = Math.min(a[k], v); b[k] = Math.max(b[k], v); });
     return this.m.nudos.length || g.length ? [a, b] : [[-1, -1, 0], [8, 8, 4]];
   }
@@ -174,6 +186,7 @@ class Visor {
     // prisma de base convexa B, llevada hasta B + h
     const prisma = (B, h, col) => { const osc = V.mul(col, 0.5), N = B.length, G = V.add(V.mul(B.reduce(V.add), 1 / N), V.mul(h, 0.5)), H = B.map(p => V.add(p, h)), cara = L => { let n = V.norm(V.cross(V.sub(L[1], L[0]), V.sub(L[2], L[1]))); if (V.dot(n, V.sub(L[0], G)) < 0) n = V.mul(n, -1); for (let i = 1; i < L.length - 1; i++) for (const p of [L[0], L[i], L[i + 1]]) T.push(...p, ...n, ...col); L.forEach((p, i) => A.push(...p, ...n, ...osc, ...L[(i + 1) % L.length], ...n, ...osc)); }; cara(B); cara(H); B.forEach((p, i) => { const j = (i + 1) % N; cara([p, B[j], H[j], H[i]]); }); };
     if (this.op.solido) for (const b of this.m.piezas()) {
+      if (!this.veBarra(b.id)) continue;
       const a = this.m.pos(b.i), c = this.m.pos(b.j); if (V.len(V.sub(c, a)) < TOL) continue;
       const ti = esTirante(b.sec) ? this._tirante(b, anc) : null, e = ti ? ejesLocales(ti[0], ti[1], b.giro) : ejesLocales(a, c, b.giro), col = this.sel.barras.has(b.id) ? NARANJA : (this.colorDe && this.colorDe(b)) || colorSeccion(b.sec);
       for (const tz of ti ? [{ a: ti[0], b: ti[1], ci: null, cj: null }] : trozosBarra(this.m, b)) {
@@ -188,10 +201,10 @@ class Visor {
       for (const [p, q, r] of [[a, b, c], [b, c, a], [c, a, b]]) { const n = V.mul(V.norm(V.cross(p, q)), sg); for (const [s, k] of [[o, -1], [V.add(o, r), 1]]) { const v = [s, V.add(s, p), V.add(V.add(s, p), q), V.add(s, q)], N = V.mul(n, k); for (const i of [0, 1, 2, 0, 2, 3]) T.push(...v[i], ...N, ...col); for (let i = 0; i < 4; i++) A.push(...v[i], ...N, ...osc, ...v[(i + 1) % 4], ...N, ...osc); } }
     }
     if (this.op.rejilla) {
-      const { n, u, v } = PLANOS[this.plano.tipo], [a, b] = this.limites();
-      const r = k => { let i = Math.floor(a[k] / 5) * 5 - 5, f = Math.ceil(b[k] / 5) * 5 + 5; return [i, f]; };
+      const { p, u, v } = ejesTrabajo(this.plano), [a, b] = this.limites(), E = Array.from({ length: 8 }, (_, i) => V.sub([i & 1 ? b[0] : a[0], i & 2 ? b[1] : a[1], i & 4 ? b[2] : a[2]], p));
+      const r = k => { const l = E.map(q => V.dot(q, k)); return [Math.floor((Math.min(...l) + 1e-6) / 5) * 5 - 5, Math.ceil((Math.max(...l) - 1e-6) / 5) * 5 + 5]; };
       const [u0, u1] = r(u), [v0, v1] = r(v), paso = Math.max(1, Math.ceil(Math.max(u1 - u0, v1 - v0) / 100));
-      const lin = (p, q, c) => { for (const s of [p, q]) { const w = [0, 0, 0]; w[u] = s[0]; w[v] = s[1]; w[n] = this.plano.cota; G.push(...w, 0, 0, 1, ...c); } };
+      const lin = (s, q, c) => { for (const w of [s, q]) G.push(...V.add(p, V.add(V.mul(u, w[0]), V.mul(v, w[1]))), 0, 0, 1, ...c); };
       const cl = k => k % (5 * paso) === 0 ? [0.70, 0.74, 0.78] : [0.85, 0.875, 0.90];
       for (let k = Math.ceil(u0 / paso) * paso; k <= u1; k += paso) lin([k, v0], [k, v1], cl(k));
       for (let k = Math.ceil(v0 / paso) * paso; k <= v1; k += paso) lin([u0, k], [u1, k], cl(k));
@@ -228,7 +241,7 @@ class Visor {
     g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h); g.lineJoin = 'round'; g.font = '12px "Segoe UI", system-ui, sans-serif'; g.textBaseline = 'middle';
     const solido = this.op.solido && this.gl, anc = solido && this.m.barras.some(b => esTirante(b.sec)) ? anclajesDe(this.m) : null;
     for (const b of this.m.piezas()) {
-      const a = this.m.pos(b.i), c = this.m.pos(b.j), sel = this.sel.barras.has(b.id), col = ((this.colorDe && this.colorDe(b)) || colorSeccion(b.sec)).map(v => Math.round(v * 190)).join();
+      if (!this.veBarra(b.id)) continue; const a = this.m.pos(b.i), c = this.m.pos(b.j), sel = this.sel.barras.has(b.id), col = ((this.colorDe && this.colorDe(b)) || colorSeccion(b.sec)).map(v => Math.round(v * 190)).join();
       const ti = anc && esTirante(b.sec) ? this._tirante(b, anc) || [a, c] : null; let s = null;
       if (!solido) s = lin(a, c, sel ? NARANJA_CSS : `rgb(${col})`, sel ? 4 : 2.5); else if (sel) s = lin(...(ti || [a, c]), NARANJA_CSS, 1.5, [6, 4]); else if (ti) s = lin(...ti, `rgb(${col})`, 2); // visible aunque sea muy fino
       for (const [r, t] of [[b.ri, 0.06], [b.rj, 0.94]]) if (r && !esTirante(b.sec)) { const p = this.proyectar(V.add(a, V.mul(V.sub(c, a), t))); if (p) { const R = Math.min(4.5, V.len(V.sub(c, a)) * this.esc(p[2]) * 0.05); if (R < 1) continue; g.beginPath(); g.arc(p[0], p[1], R, 0, 7); g.fillStyle = '#fff'; g.fill(); g.strokeStyle = '#b3261e'; g.lineWidth = Math.min(1.8, R * 0.5); g.stroke(); } }
@@ -242,7 +255,7 @@ class Visor {
     if (this.capaCalculo) this.capaCalculo(g, lin, txt);
     const inter = this.m.intermedios(), rot = [];
     for (const n of this.m.nudos) {
-      const p = this.proyectar([n.x, n.y, n.z]); if (!p) continue; const sel = this.sel.nudos.has(n.id);
+      const p = this.veNudo(n.id) && this.proyectar([n.x, n.y, n.z]); if (!p) continue; const sel = this.sel.nudos.has(n.id);
       if (n.ap.some(Boolean) && !(this.ocultaApoyo && this.ocultaApoyo(n.id))) this._apoyo(g, n, p, sel);
       g.beginPath(); g.arc(p[0], p[1], sel ? 5.5 : inter.has(n.id) ? 2.5 : 3.5, 0, 7); g.fillStyle = sel ? NARANJA_CSS : '#17232e'; g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 1; g.stroke();
       if (this.op.nudos) rot.push({ t: 'N' + n.id, x: p[0] + 8, y: p[1] - 9, o: sel ? 0 : inter.has(n.id) ? 2 : 1 });
@@ -262,6 +275,10 @@ class Visor {
       for (const [a, b] of this.guia.lineas) lin(a, b, NARANJA_CSS, 2, [7, 4]);
       if (this.guia.eje) lin(...this.guia.eje, '#1565c0', 4);
       const p = this.guia.centro && this.proyectar(this.guia.centro); if (p) { g.beginPath(); g.arc(p[0], p[1], 9, 0, 7); g.strokeStyle = '#1565c0'; g.lineWidth = 3; g.stroke(); }
+    }
+    if (this.trio && this.trio.length) { // nudos pinchados para una vista por tres nudos
+      const P = this.trio.map(i => this.m.pos(i)), f = this.previo && this.previo.p; [...P, ...(f && P.length < 3 ? [f] : [])].forEach((q, i, l) => { if (i) lin(l[i - 1], q, NARANJA_CSS, 2, [7, 4]); if (i === 2) lin(q, l[0], NARANJA_CSS, 2, [7, 4]); });
+      for (const p of P.map(q => this.proyectar(q))) if (p) { g.beginPath(); g.arc(p[0], p[1], 6, 0, 7); g.fillStyle = NARANJA_CSS; g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.stroke(); }
     }
     const q = this.previo;
     if (q) {
@@ -296,14 +313,14 @@ class Visor {
   }
 
   /* --- selección --- */
-  nudoBajo(x, y, r = 11) { let m = null, d = r; this._B = this.base(); for (const n of this.m.nudos) { const p = this.proyectar([n.x, n.y, n.z]); if (!p) continue; const e = Math.hypot(p[0] - x, p[1] - y); if (e < d - 0.01 || (m && Math.abs(e - d) <= 0.01 && p[2] < m.z)) { d = e; m = { n, z: p[2] }; } } this._B = null; return m && m.n; }
+  nudoBajo(x, y, r = 11) { let m = null, d = r; this._B = this.base(); for (const n of this.m.nudos) { const p = this.veNudo(n.id) && this.proyectar([n.x, n.y, n.z]); if (!p) continue; const e = Math.hypot(p[0] - x, p[1] - y); if (e < d - 0.01 || (m && Math.abs(e - d) <= 0.01 && p[2] < m.z)) { d = e; m = { n, z: p[2] }; } } this._B = null; return m && m.n; }
   /* Para seleccionar: un nudo intermedio solo gana a su barra si se pincha justo encima */
   nudoElegido(x, y) { const n = this.nudoBajo(x, y); return n && this.m.intermedios().has(n.id) ? this.nudoBajo(x, y, 5) : n; }
   /* ancho = true amplía la zona sensible al canto visible de la barra */
   barraBajo(x, y, ancho, ids) {
     let m = null, d = Infinity; this._B = this.base();
     for (const b of this.m.barras) {
-      if (ids && !(typeof ids === 'function' ? ids(b) : ids.includes(b.id))) continue;
+      if (!this.veBarra(b.id) || (ids && !(typeof ids === 'function' ? ids(b) : ids.includes(b.id)))) continue;
       const a = this.m.pos(b.i), c = this.m.pos(b.j), s = this.proyectarSeg(a, c); if (!s) continue;
       const u = [s[1][0] - s[0][0], s[1][1] - s[0][1]], L = u[0] ** 2 + u[1] ** 2, t = L ? Math.max(0, Math.min(1, ((x - s[0][0]) * u[0] + (y - s[0][1]) * u[1]) / L)) : 0;
       const e = Math.hypot(s[0][0] + u[0] * t - x, s[0][1] + u[1] * t - y); let tol = 8;
@@ -318,8 +335,9 @@ class Visor {
   }
   enVentana([x0, y0, x1, y1]) {
     const cruz = x1 < x0, A = Math.min(x0, x1), B = Math.max(x0, x1), C = Math.min(y0, y1), D = Math.max(y0, y1), den = p => p && p[0] >= A && p[0] <= B && p[1] >= C && p[1] <= D;
-    const nudos = new Set(this.m.nudos.filter(n => den(this.proyectar([n.x, n.y, n.z]))).map(n => n.id));
+    const nudos = new Set(this.m.nudos.filter(n => this.veNudo(n.id) && den(this.proyectar([n.x, n.y, n.z]))).map(n => n.id));
     const barras = new Set(this.m.barras.filter(b => {
+      if (!this.veBarra(b.id)) return false;
       if (nudos.has(b.i) && nudos.has(b.j)) return true; if (!cruz) return false;
       const s = this.proyectarSeg(this.m.pos(b.i), this.m.pos(b.j)); if (!s) return false;
       let t0 = 0, t1 = 1; const dx = s[1][0] - s[0][0], dy = s[1][1] - s[0][1]; // recorte de Liang-Barsky

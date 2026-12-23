@@ -61,10 +61,10 @@ function distSegmentos(p0, p1, q0, q1) {
 
 class Modelo {
   constructor() { this.vaciar(); this.pasado = []; this.futuro = []; this.alCambiar = () => {}; }
-  vaciar() { this.nombre = 'Estructura nueva'; this.nudos = []; this.barras = []; this.sn = 1; this.sb = 1; this.sp = 1; this.sc = 1; this.hip = HIP_INICIALES(); this.planos = []; this.cargas = []; this.coef = { ...COEF_CTE }; this.viento = null; this.nieve = null; this.cim = CIM_DEF(); this.nud = NUD_DEF(); this.ace = ACE_DEF(); this.ana = ANA_DEF(); this.uni = UNI_DEF(); }
+  vaciar() { this.nombre = 'Estructura nueva'; this.nudos = []; this.barras = []; this.sn = 1; this.sb = 1; this.sp = 1; this.sc = 1; this.hip = HIP_INICIALES(); this.planos = []; this.cargas = []; this.coef = { ...COEF_CTE }; this.viento = null; this.nieve = null; this.cim = CIM_DEF(); this.nud = NUD_DEF(); this.ace = ACE_DEF(); this.ana = ANA_DEF(); this.uni = UNI_DEF(); this.vistas = []; }
 
   /* --- estado --- */
-  datos() { return { formato: 'estructura3d', version: 1, nombre: this.nombre, nudos: this.nudos, barras: this.barras, hip: this.hip, planos: this.planos, cargas: this.cargas, coef: this.coef, viento: this.viento, nieve: this.nieve, cim: this.cim, nud: this.nud, ace: this.ace, ana: this.ana, uni: this.uni, sn: this.sn, sb: this.sb }; }
+  datos() { return { formato: 'estructura3d', version: 1, nombre: this.nombre, nudos: this.nudos, barras: this.barras, hip: this.hip, planos: this.planos, cargas: this.cargas, coef: this.coef, viento: this.viento, nieve: this.nieve, cim: this.cim, nud: this.nud, ace: this.ace, ana: this.ana, uni: this.uni, vistas: this.vistas, sn: this.sn, sb: this.sb }; }
   texto() { return JSON.stringify(this.datos()); }
   cargar(txt) {
     const d = typeof txt === 'string' ? JSON.parse(txt) : txt;
@@ -85,19 +85,25 @@ class Modelo {
     this._memo = new Map(); this.nombre = String(d.nombre || 'Sin nombre'); this.nudos = nudos; this.barras = barras;
     this.sn = Math.max(0, ...ids) + 1; this.sb = Math.max(0, ...idb) + 1;
     this.sp = Math.max(0, ...barras.map(b => b.pz)) + 1; barras.forEach(b => { if (!b.pz) b.pz = this.sp++; });
-    Object.assign(this, q); this.cim = validarCim(d.cim); this.nud = validarNud(d.nud); this.ace = validarAce(d.ace); this.ana = validarAna(d.ana); this.uni = validarUni(d.uni); this.sc = Math.max(0, ...q.cargas.map(c => c.id)) + 1; this.revisarPiezas(); this.revisarApoyos(); this.revisarCargas(); this.aviso = '';
+    Object.assign(this, q); this.cim = validarCim(d.cim); this.nud = validarNud(d.nud); this.ace = validarAce(d.ace); this.ana = validarAna(d.ana); this.uni = validarUni(d.uni); this.vistas = validarVistas(d.vistas, ids); this.sc = Math.max(0, ...q.cargas.map(c => c.id)) + 1; this.revisarPiezas(); this.revisarApoyos(); this.revisarCargas(); this.revisarVistas(); this.aviso = '';
   }
   /* Toda modificación pasa por aquí para poder deshacerla */
   cambiar(fn) {
     const antes = this.texto();
     let r; this._memo = null; this.aviso = '';
-    try { r = fn(); this.revisarPiezas(); this.revisarApoyos(); this.revisarCargas(); this._memo = new Map(); } catch (e) { this.cargar(antes); throw e; }
+    try { r = fn(); this.revisarPiezas(); this.revisarApoyos(); this.revisarCargas(); this.revisarVistas(); this._memo = new Map(); } catch (e) { this.cargar(antes); throw e; }
     if (this.texto() !== antes) { this.pasado.push(antes); if (this.pasado.length > 100) this.pasado.shift(); this.futuro = []; }
     this.alCambiar();
     return r;
   }
   deshacer() { if (this.pasado.length) { this.futuro.push(this.texto()); this.cargar(this.pasado.pop()); this.alCambiar(); } }
   rehacer() { if (this.futuro.length) { this.pasado.push(this.texto()); this.cargar(this.futuro.pop()); this.alCambiar(); } }
+
+  /* Una vista por tres nudos se quita si falta alguno o han quedado en línea */
+  revisarVistas() {
+    const l = this.vistas.filter(v => v.n.every(i => this.nudo(i)) && this.planoDe(v.n)), q = this.vistas.length - l.length; if (!q) return;
+    this.vistas = l; if (!this.aviso) this.aviso = q === 1 ? 'Se ha quitado una vista guardada: ya no están los tres nudos que definían su plano.' : `Se han quitado ${q} vistas guardadas: ya no están los nudos que definían sus planos.`;
+  }
 
   /* --- consulta --- */
   nudo(id) { return this.nudos.find(n => n.id === id); }
@@ -223,7 +229,7 @@ class Modelo {
     const A = this.nudo(a), B = this.nudo(b); if (!A.ap.some(Boolean)) { A.ap = [...B.ap]; A.ej = B.ej; } else if (JSON.stringify(A.ej) === JSON.stringify(B.ej)) A.ap = A.ap.map((v, i) => v || B.ap[i] ? 1 : 0);
     for (const q of this.barras) { if (q.i === b) q.i = a; if (q.j === b) q.j = a; }
     this.nudos = this.nudos.filter(n => n.id !== b); this.cargas.forEach(c => { if (c.n === b) c.n = a; });
-    this.planos.forEach(p => { p.cont = p.cont.map(i => i === b ? a : i).filter((i, k, l) => l.indexOf(i) === k); }); this.planos = this.planos.filter(p => p.cont.length > 2);
+    this.planos.forEach(p => { p.cont = p.cont.map(i => i === b ? a : i).filter((i, k, l) => l.indexOf(i) === k); }); this.planos = this.planos.filter(p => p.cont.length > 2); this.vistas.forEach(v => { v.n = v.n.map(i => i === b ? a : i); });
     const vistas = new Set();
     this.barras = this.barras.filter(q => { const k = [q.i, q.j].sort((x, y) => x - y).join(); if (q.i === q.j || vistas.has(k)) return false; vistas.add(k); return true; });
   }

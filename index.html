@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Estructuras 3D</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="css/estilo.css?v=202612230856">
+<link rel="stylesheet" href="css/estilo.css?v=202612231850">
 </head>
 <body>
 <header>
@@ -17,9 +17,10 @@
   <div class="grupo"><button id="bEntramado">Entramado…</button><button id="bNave" title="Nave con pórticos paralelos">Nave…</button><button id="bCercha" title="Catálogo de cerchas entre dos apoyos">Cercha…</button><button id="bCruz" title="Cruces de San Andrés con tirantes">Cruces…</button><button id="bReparto" title="Reparte barras perpendiculares a una principal">Reparto…</button><button id="bCopia" title="Copia todo lo contenido en un plano, desplazado o girado">Copiar plano…</button></div>
   <span class="hueco"></span>
   <div class="grupo" role="group" aria-label="Vista">
-    <button data-vista="3D">3D</button><button data-vista="planta" title="Plano XY desde arriba">Planta</button><button data-vista="alzado" title="Plano XZ">Alzado XZ</button><button data-vista="perfil" title="Plano YZ">Alzado YZ</button><button id="encuadrar" title="Tecla F">Encuadrar</button>
+    <button data-vista="3D">3D</button><button data-vista="planta" title="Plano XY desde arriba">Planta</button><button data-vista="alzado" title="Plano XZ">Alzado XZ</button><button data-vista="perfil" title="Plano YZ">Alzado YZ</button><button id="bVistas" title="Vista de frente a un plano definido por tres nudos">Por 3 nudos…</button><button id="encuadrar" title="Tecla F">Encuadrar</button>
   </div>
-  <span id="version" class="sv" style="margin-left:auto" title="Fecha y hora de la última actualización del programa">Versión 23/12/2026 08:56</span>
+  <div id="barraVista" role="group" aria-label="Vista por tres nudos" hidden></div>
+  <span id="version" class="sv" style="margin-left:auto" title="Fecha y hora de la última actualización del programa">Versión 23/12/2026 18:50</span>
 </header>
 <main>
   <section id="zona">
@@ -51,7 +52,7 @@
   </aside>
 </main>
 <form id="coord">
-  <label>Plano <select id="plano"><option value="XY">XY (planta)</option><option value="XZ">XZ</option><option value="YZ">YZ</option></select></label>
+  <label>Plano <select id="plano"><option value="XY">XY (planta)</option><option value="XZ">XZ</option><option value="YZ">YZ</option><option value="libre" hidden>Por tres nudos</option></select></label>
   <label><span id="lcota">Z</span> = <input id="cota" inputmode="decimal" class="num" value="0"> m</label>
   <label><input type="checkbox" id="ajuste" checked>Ajustar cada</label><label><input id="paso" inputmode="decimal" class="num" value="0,5" aria-label="Paso de ajuste en metros"> m</label>
   <span class="sep"></span>
@@ -96,5 +97,5 @@
   <div id="soloCopia"><label>Número de copias <input id="mN" inputmode="numeric" value="1"></label><label class="fila"><input type="checkbox" id="mU">Unir cada nudo con su copia mediante una barra nueva</label></div>
   <p class="err" role="alert"></p><div class="pie"><button value="no" type="button" data-cerrar>Cancelar</button><button value="si" class="pri">Aplicar</button></div>
 </form></dialog>
-<script src="js/secciones.js?v=202612230856"></script><script src="js/modelo.js?v=202612230856"></script><script src="js/apoyos.js?v=202612230856"></script><script src="js/cargas.js?v=202612230856"></script><script src="js/viento.js?v=202612230856"></script><script src="js/nieve.js?v=202612230856"></script><script src="js/nudos.js?v=202612230856"></script><script src="js/calculo.js?v=202612230856"></script><script src="js/cimentacion.js?v=202612230856"></script><script src="js/placas.js?v=202612230856"></script><script src="js/acero.js?v=202612230856"></script><script src="js/cartelas.js?v=202612230856"></script><script src="js/uniones.js?v=202612230856"></script><script src="js/celosia.js?v=202612230856"></script><script src="js/anclajes.js?v=202612230856"></script><script src="js/viguetas.js?v=202612230856"></script><script src="js/cerchas.js?v=202612230856"></script><script src="js/nave.js?v=202612230856"></script><script src="js/visor.js?v=202612230856"></script><script src="js/app.js?v=202612230856"></script><script src="js/menu.js?v=202612230856"></script><script src="js/reparto.js?v=202612230856"></script><script src="js/copia.js?v=202612230856"></script><script src="js/panel-cercha.js?v=202612230856"></script><script src="js/panel-nave.js?v=202612230856"></script><script src="js/cruz.js?v=202612230856"></script><script src="js/panel-cargas.js?v=202612230856"></script><script src="js/panel-viento.js?v=202612230856"></script><script src="js/panel-nieve.js?v=202612230856"></script><script src="js/panel-calculo.js?v=202612230856"></script><script src="js/panel-cimentacion.js?v=202612230856"></script><script src="js/panel-placas.js?v=202612230856"></script><script src="js/panel-acero.js?v=202612230856"></script><script src="js/vista-union.js?v=202612230856"></script><script src="js/panel-cartelas.js?v=202612230856"></script><script src="js/panel-uniones.js?v=202612230856"></script><script src="js/panel-celosia.js?v=202612230856"></script><script src="js/panel-anclajes.js?v=202612230856"></script><script src="js/panel-viguetas.js?v=202612230856"></script>
+<script src="js/secciones.js?v=202612231850"></script><script src="js/modelo.js?v=202612231850"></script><script src="js/apoyos.js?v=202612231850"></script><script src="js/cargas.js?v=202612231850"></script><script src="js/viento.js?v=202612231850"></script><script src="js/nieve.js?v=202612231850"></script><script src="js/nudos.js?v=202612231850"></script><script src="js/calculo.js?v=202612231850"></script><script src="js/cimentacion.js?v=202612231850"></script><script src="js/placas.js?v=202612231850"></script><script src="js/acero.js?v=202612231850"></script><script src="js/cartelas.js?v=202612231850"></script><script src="js/uniones.js?v=202612231850"></script><script src="js/celosia.js?v=202612231850"></script><script src="js/anclajes.js?v=202612231850"></script><script src="js/viguetas.js?v=202612231850"></script><script src="js/cerchas.js?v=202612231850"></script><script src="js/nave.js?v=202612231850"></script><script src="js/vistas.js?v=202612231850"></script><script src="js/visor.js?v=202612231850"></script><script src="js/app.js?v=202612231850"></script><script src="js/menu.js?v=202612231850"></script><script src="js/reparto.js?v=202612231850"></script><script src="js/copia.js?v=202612231850"></script><script src="js/panel-cercha.js?v=202612231850"></script><script src="js/panel-nave.js?v=202612231850"></script><script src="js/cruz.js?v=202612231850"></script><script src="js/panel-cargas.js?v=202612231850"></script><script src="js/panel-viento.js?v=202612231850"></script><script src="js/panel-nieve.js?v=202612231850"></script><script src="js/panel-calculo.js?v=202612231850"></script><script src="js/panel-cimentacion.js?v=202612231850"></script><script src="js/panel-placas.js?v=202612231850"></script><script src="js/panel-acero.js?v=202612231850"></script><script src="js/vista-union.js?v=202612231850"></script><script src="js/panel-cartelas.js?v=202612231850"></script><script src="js/panel-uniones.js?v=202612231850"></script><script src="js/panel-celosia.js?v=202612231850"></script><script src="js/panel-anclajes.js?v=202612231850"></script><script src="js/panel-viguetas.js?v=202612231850"></script><script src="js/panel-vistas.js?v=202612231850"></script>
 </body></html>

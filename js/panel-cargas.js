@@ -166,7 +166,7 @@ vis.capaCargas = function (g, lin, txt) {
     g.beginPath(); g.moveTo(b[0], b[1]); g.lineTo(q[0] - x * m * 0.7, q[1] - y * m * 0.7); g.stroke(); g.beginPath(); g.moveTo(q[0], q[1]); g.lineTo(q[0] - x * m - y * m * 0.45, q[1] - y * m + x * m * 0.45); g.lineTo(q[0] - x * m + y * m * 0.45, q[1] - y * m - x * m * 0.45); g.closePath(); g.fill(); return { a, p: b };
   };
   for (const p of M.planos) {
-    let G; try { G = memo('g' + p.id, () => M.geometriaPlano(p)); } catch { continue; } const Q = G.P.map(pr); if (Q.some(q => !q)) continue; const cs = cargas.filter(c => c.t === 'sup' && c.plano === p.id);
+    let G; try { G = memo('g' + p.id, () => M.geometriaPlano(p)); } catch { continue; } if (vis.aisla && G.P.some(q => Math.abs(V.dot(V.sub(q, vis.aisla.p), vis.aisla.n)) >= 2 * TOL)) continue; const Q = G.P.map(pr); if (Q.some(q => !q)) continue; const cs = cargas.filter(c => c.t === 'sup' && c.plano === p.id);
     g.beginPath(); Q.forEach((q, i) => i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])); g.closePath(); g.fillStyle = cs.length ? 'rgba(0,121,107,.16)' : 'rgba(0,121,107,.05)'; g.fill(); g.strokeStyle = C_PLANO; g.lineWidth = 1.5; g.setLineDash([6, 4]); g.stroke(); g.setLineDash([]);
     const en = (x, y) => V.add(G.p, V.add(V.mul(G.e, x), V.mul(G.f, y))), X = G.pol.map(q => q[0]), Y = G.pol.map(q => q[1]), x0 = Math.min(...X), x1 = Math.max(...X), y0 = Math.min(...Y), y1 = Math.max(...Y), pts = [];
     for (let i = 0; i < 5; i++) for (let j = 0; j < 4; j++) { const x = x0 + (x1 - x0) * (i + 0.5) / 5, y = y0 + (y1 - y0) * (j + 0.5) / 4; if (_p2.dentro(G.pol, x, y)) pts.push(en(x, y)); }
@@ -174,7 +174,7 @@ vis.capaCargas = function (g, lin, txt) {
     const m = pr(pts.length ? pts.reduce((s, P) => V.add(s, V.mul(P, 1 / pts.length)), [0, 0, 0]) : G.P[0]); if (m && (cs.length || p.id === fc.plano)) { txt(p.nombre, m[0], m[1] - 2, C_PLANO, 'center'); cs.flatMap(c => c.dir.t === 'v' ? [`${fix(V.len(c.dir.v))} kN/m²`] : c.etq).forEach((t, k) => txt(t, m[0], m[1] + 14 * (k + 1), C_CARGA, 'center')); }
   }
   // cargas lineales: las de barra siempre; el reparto de los planos, si se pide
-  const R = memo('d' + h, () => { const o = []; for (const c of cargas) { let r; try { r = M.resolverCarga(c); } catch { continue; } const g2 = new Map(); for (const l of r.lin) { const k = l.z.pz; if (!g2.has(k)) g2.set(k, []); g2.get(k).push(l); } o.push({ c, grupos: [...g2.values()], pun: r.pun }); } return o; }).filter(r => r.c.t !== 'sup' || fc.reparto);
+  const R = memo('d' + h, () => { const o = []; for (const c of cargas) { let r; try { r = M.resolverCarga(c); } catch { continue; } const g2 = new Map(); for (const l of r.lin) { const k = l.z.pz; if (!g2.has(k)) g2.set(k, []); g2.get(k).push(l); } o.push({ c, grupos: [...g2.values()], pun: r.pun }); } return o; }).filter(r => r.c.t !== 'sup' || fc.reparto).map(r => vis.aisla ? { c: r.c, grupos: r.grupos.filter(l => vis.veBarra(l[0].z.id)), pun: r.pun.filter(p => vis.veBarra(p.z.id)) } : r); // con la vista limitada a un plano, solo lo suyo
   const mx = Math.max(1e-9, ...R.flatMap(r => r.grupos.flatMap(l => l.flatMap(s => [V.len(s.q1), V.len(s.q2)])))), nR = R.reduce((s, r) => s + r.grupos.length, 0);
   for (const { c, grupos, pun } of R) {
     for (const l of grupos) {
@@ -188,7 +188,7 @@ vis.capaCargas = function (g, lin, txt) {
     }
     for (const p of pun) { const L = V.len(p.P); if (L < 1e-9) continue; const A = M.pos(p.z.i), f = flecha(V.add(A, V.mul(V.sub(M.pos(p.z.j), A), p.s / p.L)), V.mul(p.P, 1 / L), 46, C_CARGA, 2.4); if (f) txt(`${fix(L)} kN`, f.p[0], f.p[1] - 8, C_CARGA, 'center'); }
   }
-  for (const c of cargas) if (c.t === 'nudo') for (const [k, u] of [[0, 'kN'], [3, 'kN·m']]) {
+  for (const c of cargas) if (c.t === 'nudo' && vis.veNudo(c.n)) for (const [k, u] of [[0, 'kN'], [3, 'kN·m']]) {
     const F = c.F.slice(k, k + 3), L = V.len(F); if (!L) continue; const n = V.mul(F, 1 / L), P = M.pos(c.n), f = flecha(P, n, 46, k ? '#6a3fb5' : C_CARGA, 2.4); if (!f) continue; if (k) flecha(V.sub(P, V.mul(n, 9 / vis.esc(pr(P)[2]))), n, 12, '#6a3fb5', 2.4); txt(`${fix(L)} ${u}`, f.p[0], f.p[1] - 8, k ? '#6a3fb5' : C_CARGA, 'center');
   }
 };

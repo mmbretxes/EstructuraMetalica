@@ -84,5 +84,5 @@ document.addEventListener('click', e => {
 
 /* ---------- En el modelo ---------- */
 function cartelasVisor() {
-  if (!M.barras.some(b => b.cai || b.caj)) return []; return nudosUnion(M).lista.flatMap(J => J.vigas.filter(v => v.ca).flatMap(v => { const z = M.pieza(v.b.id), col = vis.sel.barras.has(z.id) ? NARANJA : (vis.colorDe && vis.colorDe(z)) || colorSeccion(z.sec); return solidosCartela(J, v).map(s => ({ ...s, col })); }));
+  if (!M.barras.some(b => b.cai || b.caj)) return []; return nudosUnion(M).lista.flatMap(J => J.vigas.filter(v => v.ca && vis.veBarra(v.b.id)).flatMap(v => { const z = M.pieza(v.b.id), col = vis.sel.barras.has(z.id) ? NARANJA : (vis.colorDe && vis.colorDe(z)) || colorSeccion(z.sec); return solidosCartela(J, v).map(s => ({ ...s, col })); }));
 }

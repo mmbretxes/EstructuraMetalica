@@ -122,10 +122,10 @@ function pista(t, err) { const p = $('#pista'); p.textContent = t; p.classList.t
 function ayuda() {
   const nav = 'Clic derecho: opciones. Arrastrar con el derecho: girar; con el central: desplazar. Rueda: zoom.';
   pista({ sel: `Clic para seleccionar, Ctrl para sumar, arrastra para abrir una ventana. ${nav}`, nudo: `Clic en el plano de trabajo para crear un nudo, o sobre una barra para partirla. ${nav}`,
-    barra: desde ? 'Elige el nudo final. Clic derecho o Esc para soltar la barra.' : `Clic en el nudo inicial. ${nav}`, tomar: 'Pincha la barra cuya sección quieras usar. Clic derecho o Esc para cancelar.', reparto: 'Pincha en la barra principal para marcar el inicio del reparto. Clic derecho o Esc para cancelar.', copia: herr === 'copia' ? ayudaCopia() : '', cercha: herr === 'cercha' ? ayudaCercha() : '', nave: 'Define la nave en el panel y pulsa Crear nave. Puedes girar la vista mientras tanto. Clic derecho o Esc para cancelar.', cruz: 'Pincha dos barras opuestas del recuadro, o sus cuatro esquinas. Clic derecho o Esc para terminar.' }[herr]);
+    barra: desde ? 'Elige el nudo final. Clic derecho o Esc para soltar la barra.' : `Clic en el nudo inicial. ${nav}`, tomar: 'Pincha la barra cuya sección quieras usar. Clic derecho o Esc para cancelar.', reparto: 'Pincha en la barra principal para marcar el inicio del reparto. Clic derecho o Esc para cancelar.', copia: herr === 'copia' ? ayudaCopia() : '', cercha: herr === 'cercha' ? ayudaCercha() : '', nave: 'Define la nave en el panel y pulsa Crear nave. Puedes girar la vista mientras tanto. Clic derecho o Esc para cancelar.', vista: herr === 'vista' ? ayudaVista() : '', cruz: 'Pincha dos barras opuestas del recuadro, o sus cuatro esquinas. Clic derecho o Esc para terminar.' }[herr]);
 }
 function hacer(fn) { try { return M.cambiar(fn); } catch (e) { pista(e.message, true); } }
-/* Nudo inicial recién creado de una barra sin terminar: {id, ultimo, txt, fin}.
+/* Nudo inicial recién creado de una barra sin terminar: {id, ultimo, txt: la obra con él, ant: la obra sin él, fin}.
    Si la barra se abandona, se retira como si no se hubiera creado. */
 let provisional = null;
 function extremoBarra(n, nuevo) {
@@ -136,7 +136,7 @@ function extremoBarra(n, nuevo) {
 function soltarBarra() {
   const p = provisional; provisional = null; desde = null; vis.previo = null;
   if (p && M.nudo(p.id)) {
-    if (M.texto() === p.txt) { M.deshacer(); M.futuro.pop(); ultimo = p.ultimo && M.nudo(p.ultimo) ? p.ultimo : null; }
+    if (M.texto() === p.txt && M.pasado[M.pasado.length - 1] === p.ant) { M.deshacer(); M.futuro.pop(); ultimo = p.ultimo && M.nudo(p.ultimo) ? p.ultimo : null; }
     else if (!M.barras.some(b => b.i === p.id || b.j === p.id) && !M.nudo(p.id).ap.some(Boolean)) hacer(() => M.borrar(new Set([p.id]), new Set()));
   }
   refrescar();
@@ -145,14 +145,14 @@ function deshacer() { if (provisional) soltarBarra(); else M.deshacer(); }
 function cambiado() {
   $('#pista').classList.remove('err'); // el cambio se ha hecho: el aviso anterior ya no vale
   for (const [k, l] of [['nudos', M.nudos], ['barras', M.barras]]) { const s = new Set(l.map(q => q.id)); for (const i of [...sel[k]]) if (!s.has(i)) sel[k].delete(i); }
-  if (desde && !M.nudo(desde)) desde = null; if (ultimo && !M.nudo(ultimo)) ultimo = null;
+  if (desde && !M.nudo(desde)) desde = null; if (ultimo && !M.nudo(ultimo)) ultimo = null; if (vis.trio) vis.trio = vis.trio.filter(i => M.nudo(i));
   if (typeof cal !== 'undefined' && cal.R) { const v = cal.clave !== claveEstructura(); if (v !== cal.viejo) cal.cache.clear(); cal.viejo = v; }
   if (typeof cim !== 'undefined' && cim.res) cim.vale = cim.clave === claveCimentacion();
   avisos = [...M.comprobar(), ...M.comprobarCargas()]; $('#nombre').value = M.nombre; if (M.aviso) { pista(M.aviso, true); M.aviso = ''; }
   if (provisional) {
     if (!M.nudo(provisional.id)) provisional = null;
     else if (provisional.fin) { if (M.pasado[M.pasado.length - 1] === provisional.txt) M.pasado.pop(); provisional = null; } // nudo y barra se deshacen juntos
-    else if (provisional.txt === null) provisional.txt = M.texto();
+    else if (provisional.txt === null) { provisional.txt = M.texto(); provisional.ant = M.pasado[M.pasado.length - 1]; }
   }
   if (provisional && M.texto() === provisional.txt) return refrescar(); // lo provisional no entra en la copia automática
   try { localStorage.setItem(CLAVE, M.texto()); } catch { pista('No se ha podido guardar la copia automática. Usa Guardar.', true); }
@@ -162,10 +162,10 @@ M.alCambiar = cambiado;
 let pendUI = 0;
 /* La selección abarca siempre barras completas, con todos sus tramos */
 function completar() { if (!sel.barras.size) return; const z = new Set(M.barras.filter(b => sel.barras.has(b.id)).map(b => b.pz)); sel.barras = new Set(M.barras.filter(b => z.has(b.pz)).map(b => b.id)); }
-function refrescar() { completar(); vis.refrescar(); if (!pendUI) pendUI = setTimeout(() => { pendUI = 0; interfaz(); }, 0); }
+function refrescar() { completar(); if (typeof sincVista !== 'undefined') sincVista(); vis.refrescar(); if (!pendUI) pendUI = setTimeout(() => { pendUI = 0; interfaz(); }, 0); }
 function interfaz() {
   const a = document.activeElement, k = a && a.dataset && a.dataset.k; // conserva el foco al redibujar
-  if (modo === 'cargas') panelCargas(); else if (modo === 'calc') panelCalculo(); else if (modo === 'cim') panelCimentacion(); else panelSeleccion(); sincSeccion(); botonAsignar(); tablas(); if ($('#dUnion').open) pintarUnion();
+  if (modo === 'cargas') panelCargas(); else if (modo === 'calc') panelCalculo(); else if (modo === 'cim') panelCimentacion(); else panelSeleccion(); sincSeccion(); botonAsignar(); if (typeof pintarVista !== 'undefined') pintarVista(); tablas(); if ($('#dUnion').open) pintarUnion();
   $('#tomar').disabled = !M.barras.length; $('#tomar').setAttribute('aria-pressed', herr === 'tomar');
   $('#deshacer').disabled = !M.pasado.length; $('#rehacer').disabled = !M.futuro.length;
   $$('[data-herr]').forEach(b => b.setAttribute('aria-pressed', b.dataset.herr === herr));
@@ -247,7 +247,7 @@ $('#pSel').addEventListener('click', e => {
   const a = e.target.dataset.a, [ns, bs] = marcados(); if (!a) return;
   if (a === 'borrar') borrarSel(); else if (a === 'reparto') empezarReparto(); else if (a === 'copia') empezarCopia(); else if (a === 'unirB') unirSel(); else if (a === 'separar') separarSel(); else if (a === 'mover') abrirMover();
   else if (a === 'unir') hacer(() => M.crearBarra(ns[0].id, ns[1].id, activa()));
-  else if (a === 'plano') ponerPlano(vis.plano.tipo, [ns[0].x, ns[0].y, ns[0].z][PLANOS[vis.plano.tipo].n]);
+  else if (a === 'plano') planoEnNudo(ns[0].id);
   else if (a === 'tomar') tomarSeccion(bs[0]);
   else if (a === 'dividir') { $('#dividir').hidden = false; $('[data-k=partes]').select(); }
   else if (a === 'dividirYa') { const n = num($('[data-k=partes]').value); if (!Number.isInteger(n) || n < 2 || n > 100) return pista('Escribe un número entero de partes, entre 2 y 100.', true); dividirSel(n); }
@@ -261,11 +261,20 @@ function dividirSel(n) { const ps = piezasSel(); hacer(() => ps.forEach(p => M.d
 function tomarSeccion(b) { const s = clon(b.sec); if (edSec) { edSec.mat = s.mat; edSec.secs[s.mat] = s; edSec.errSec = ''; return pista(`${nombreSeccion(s)} será la sección de las barras nuevas.`); } mat = s.mat; secs[mat] = s; aluLibre = tirLibre = false; errSec = ''; panelSeccion(); }
 /* Modo «tomar»: la siguiente barra pinchada da su sección al panel y se vuelve a la herramienta anterior */
 let antesTomar = null;
-function empezarTomar() { if (herr === 'tomar') return salirTomar(); antesTomar = [herr, desde]; usar('tomar', true); }
-function salirTomar() { const [h, d] = antesTomar; vis.resalte = null; usar(h, true); desde = d && M.nudo(d) ? d : null; }
+function empezarTomar() { if (herr === 'tomar') return salirTomar(); antesTomar = [herr, desde, vis.trio]; usar('tomar', true); }
+function salirTomar() { const [h, d, t] = antesTomar; vis.resalte = null; usar(h, true); desde = d && M.nudo(d) ? d : null; if (h === 'vista' && t) vis.trio = t.filter(i => M.nudo(i)); }
 $('#tomar').onclick = empezarTomar;
-function todo() { sel.nudos = new Set(M.nudos.map(n => n.id)); sel.barras = new Set(M.barras.map(b => b.id)); refrescar(); }
-function borrarSel() { if (sel.nudos.size || sel.barras.size) hacer(() => M.borrar(sel.nudos, sel.barras)); }
+function todo() { sel.nudos = new Set(M.nudos.map(n => n.id).filter(i => vis.veNudo(i))); sel.barras = new Set(M.barras.map(b => b.id).filter(i => vis.veBarra(i))); refrescar(); }
+/* Con el dibujo limitado a un plano no se borra lo seleccionado que no se ve, y se avisa de las barras ocultas que desaparecen con su nudo */
+function borrarSel() {
+  if (!sel.nudos.size && !sel.barras.size) return;
+  if ([...sel.nudos].some(i => !vis.veNudo(i)) || [...sel.barras].some(i => !vis.veBarra(i))) {
+    soltarOcultos(); refrescar(); const q = sel.nudos.size + sel.barras.size;
+    return pista(`No se borra lo que queda fuera del plano que estás viendo: ${q ? 'se ha quitado de la selección. Repite la orden para borrar el resto.' : 'desmarca «Solo este plano» y vuelve a seleccionarlo.'}`, true);
+  }
+  const o = M.barras.filter(b => !vis.veBarra(b.id)).map(b => b.id); hacer(() => M.borrar(sel.nudos, sel.barras));
+  const hay = new Set(M.barras.map(b => b.id)), n = o.filter(i => !hay.has(i)).length; if (n) pista(`También se ${n > 1 ? `han borrado ${n} barras que no se veían y llegaban` : 'ha borrado una barra que no se veía y llegaba'} a esos nudos. Si no lo querías, pulsa Deshacer.`, true);
+}
 
 /* ---------- Tablas ---------- */
 function textoEje(n) { const k = claveEje(n.ej), c = CARAS.find(q => q[0] === k); if (c) return c[1]; if (k === 'ang') return `Inclinado ${fmt(n.ej.i, 2)}°, rumbo ${fmt(n.ej.a, 2)}°`; const o = opcionesEje(M, n.id).find(q => q[0] === k); return o ? o[1] : 'Bisectriz de sus barras'; }
@@ -301,11 +310,15 @@ function elegir(k, id, sumar) {
 }
 
 /* ---------- Plano de trabajo y coordenadas ---------- */
-function ponerPlano(t, c) { vis.plano = { tipo: t, cota: c }; $('#plano').value = t; $('#cota').value = fmt(c); $('#cota').classList.remove('mal'); $('#lcota').textContent = { XY: 'Z', XZ: 'Y', YZ: 'X' }[t]; vis.refrescar(); }
-$('#plano').onchange = e => ponerPlano(e.target.value, 0);
+function ponerPlano(t, c) { vis.plano = { tipo: t, cota: c }; $('#plano [value=libre]').hidden = true; $('#cota').closest('label').hidden = false; $('#plano').value = t; $('#cota').value = fmt(c); $('#cota').classList.remove('mal'); $('#lcota').textContent = { XY: 'Z', XZ: 'Y', YZ: 'X' }[t]; vis.refrescar(); }
+/* Plano cualquiera, el de una vista por tres nudos: {p, n, u, v} */
+function ponerPlanoLibre(L) { vis.plano = { tipo: 'libre', ...L }; $('#plano [value=libre]').hidden = false; $('#plano').value = 'libre'; $('#cota').closest('label').hidden = true; vis.refrescar(); }
+/* Plano de trabajo paralelo al actual que pasa por un nudo */
+function planoEnNudo(id) { const p = M.pos(id), q = vis.plano, L = ejesTrabajo(q); if (vis.vp && Math.abs(V.dot(V.sub(p, L.p), L.n)) >= 2 * TOL) dejarVista(); if (q.tipo === 'libre') ponerPlanoLibre({ p, n: L.n, u: L.u, v: L.v }); else ponerPlano(q.tipo, p[PLANOS[q.tipo].n]); pintarVista(); }
+$('#plano').onchange = e => { const t = e.target.value; dejarVista(); ponerPlano(t, 0); };
 const leer = (i, ok = () => true) => { const v = num(i.value), b = !Number.isNaN(v) && Math.abs(v) <= 1e4 && ok(v); i.classList.toggle('mal', !b); return b ? v : null; };
 const paso = () => { const p = num($('#paso').value); return $('#ajuste').checked && p > 0 ? p : 0; };
-$('#cota').oninput = e => { const v = leer(e.target); if (v !== null) { vis.plano.cota = v; vis.refrescar(); } };
+$('#cota').oninput = e => { const v = leer(e.target); if (v !== null) { dejarVista(); vis.plano.cota = v; vis.refrescar(); } };
 $('#paso').oninput = e => leer(e.target, v => v > 0);
 $('#coord').onsubmit = e => {
   e.preventDefault(); if (['cota', 'paso', 'ajuste'].includes(document.activeElement.id)) return;
@@ -331,15 +344,14 @@ function puntoBajo(x, y) {
       if (t > 1e-6 && t < 1 - 1e-6) return { tipo: 'barra', id: b.id, p: V.add(a, V.mul(u, t)) };
     }
   }
-  const p = vis.enPlano(x, y); if (!p) return null;
-  if (s) { const { u, v } = PLANOS[vis.plano.tipo]; for (const k of [u, v]) p[k] = Math.round(p[k] / s) * s; }
-  return { tipo: 'plano', p };
+  const p = vis.enPlano(x, y); return p && { tipo: 'plano', p: s ? vis.ajustar(p, s) : p };
 }
 function apuntar(x, y) {
   if (herr === 'reparto') return apuntarReparto(x, y);
   if (herr === 'copia') return apuntarCopia(x, y);
   if (herr === 'cercha') return apuntarCercha(x, y);
   if (herr === 'nave') return;
+  if (herr === 'vista') return apuntarVista(x, y);
   if (herr === 'cruz') return apuntarCruz(x, y);
   if (herr === 'tomar') { const b = vis.barraBajo(x, y, true); vis.previo = null; vis.resalte = b ? b.id : null; $('#cursor').textContent = b ? `${M.nombreBarra(b.id)}   ${nombreSeccion(b.sec)}, ${b.sec.grado}` : ''; return vis.pedir(); }
   const q = herr === 'sel' ? null : puntoBajo(x, y);
@@ -374,6 +386,7 @@ capa.addEventListener('pointerup', e => {
   if (herr === 'reparto') return pincharReparto(x, y);
   if (herr === 'cercha') return pincharCercha(x, y);
   if (herr === 'nave') return;
+  if (herr === 'vista') return pincharVista(x, y);
   if (herr === 'cruz') return pincharCruz(x, y);
   if (herr === 'copia') { if (vis.ventana) { const v = vis.ventana; vis.ventana = null; return ventanaCopia(v); } return pincharCopia(x, y); }
   if (herr === 'tomar') { const b = vis.barraBajo(x, y, true); if (!b) return pista('Ahí no hay ninguna barra. Pincha sobre una.', true); if (edSec) hacer(() => M.asignar([...sel.barras], clon(b.sec))); else tomarSeccion(b); return salirTomar(); }
@@ -389,9 +402,9 @@ capa.addEventListener('wheel', e => { e.preventDefault(); vis.zoom(Math.exp(Math
 
 /* ---------- Órdenes ---------- */
 const cruzActiva = () => typeof cru !== 'undefined' && cru !== null;
-function usar(h, conservar) { if (h !== 'sel' && h !== 'tomar') finEdicion(); if (!conservar) soltarBarra(); if (herr !== h && h !== 'tomar' && cruzActiva()) dejarCruz(); herr = h; if (h !== 'sel' && modo !== 'geo') ponerModo('geo'); desde = null; vis.previo = vis.resalte = vis.reparto = vis.guia = null; $('#cursor').textContent = ''; capa.style.cursor = h === 'sel' ? 'default' : 'crosshair'; $('#pista').classList.remove('err'); refrescar(); }
+function usar(h, conservar) { if (h !== 'sel' && h !== 'tomar') finEdicion(); if (!conservar) soltarBarra(); if (herr !== h && h !== 'tomar' && cruzActiva()) dejarCruz(); herr = h; if (h !== 'sel' && h !== 'vista' && modo !== 'geo') ponerModo('geo'); if (h === 'nave') dejarVista(); desde = null; vis.previo = vis.resalte = vis.reparto = vis.guia = null; vis.trio = h === 'vista' ? [] : null; $('#cursor').textContent = ''; capa.style.cursor = h === 'sel' ? 'default' : 'crosshair'; $('#pista').classList.remove('err'); refrescar(); }
 $$('[data-herr]').forEach(b => { b.onclick = () => usar(b.dataset.herr); });
-$$('[data-vista]').forEach(b => { b.onclick = () => { const v = b.dataset.vista, t = { planta: 'XY', alzado: 'XZ', perfil: 'YZ' }[v]; if (t && t !== vis.plano.tipo) ponerPlano(t, 0); vis.vista(v); }; });
+$$('[data-vista]').forEach(b => { b.onclick = () => { const v = b.dataset.vista, t = { planta: 'XY', alzado: 'XZ', perfil: 'YZ' }[v]; vis.vista(v); if (t && t !== vis.plano.tipo) ponerPlano(t, 0); refrescar(); }; });
 $('#encuadrar').onclick = () => vis.encuadrar();
 $$('[data-op]').forEach(c => { c.checked = vis.op[c.dataset.op]; c.onchange = () => { vis.op[c.dataset.op] = c.checked; vis.refrescar(); }; });
 $('#deshacer').onclick = deshacer; $('#rehacer').onclick = () => M.rehacer();
@@ -407,7 +420,7 @@ $('#abrir').onclick = () => $('#archivo').click();
 $('#archivo').onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
   try {
-    const t = await f.text(); soltarBarra(); M.cambiar(() => M.cargar(t)); usar('sel'); vis.vista('3D');
+    const t = await f.text(); soltarBarra(); M.cambiar(() => M.cargar(t)); sel.nudos.clear(); sel.barras.clear(); usar('sel'); vis.vista('3D');
   } catch (x) { pista('No se puede abrir: ' + (x instanceof SyntaxError ? 'el archivo no es válido' : x.message) + '.', true); }
   e.target.value = '';
 };

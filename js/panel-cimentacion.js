@@ -142,11 +142,11 @@ function dibujarCimentacion(g, txt, rotulos) {
   };
   const rect = (cx, cy, a, b, z) => [[cx - a / 2, cy - b / 2, z], [cx + a / 2, cy - b / 2, z], [cx + a / 2, cy + b / 2, z], [cx - a / 2, cy + b / 2, z]];
   for (const v of [...R.vigas, ...R.riostras]) { // de borde a borde de zapata, enrasada por arriba y con la cara exterior en las medianerías
-    const a = M.nudo(v.desde), b = M.nudo(v.hasta); if (!a || !b || v.Llibre <= 0) continue; const s = v.b / 2, [ux, uy] = v.u, P = (t, k) => [a.x + v.des[0] + ux * t - uy * s * k, a.y + v.des[1] + uy * t + ux * s * k, a.z + (b.z - a.z) * t / v.L];
+    const a = M.nudo(v.desde), b = M.nudo(v.hasta); if (!a || !b || v.Llibre <= 0 || !vis.veNudo(v.desde) || !vis.veNudo(v.hasta)) continue; const s = v.b / 2, [ux, uy] = v.u, P = (t, k) => [a.x + v.des[0] + ux * t - uy * s * k, a.y + v.des[1] + uy * t + ux * s * k, a.z + (b.z - a.z) * t / v.L];
     const col = caja([P(v.t0, -1), P(v.t1, -1), P(v.t1, 1), P(v.t0, 1)], v.h, v.cumple); if (rotulos && cim.vista !== 'pla') { const m = P((v.t0 + v.t1) / 2, 0), q = pr([m[0], m[1], m[2] - v.h]); if (q) txt(`${fix(v.b * 100, 0)}×${fix(v.h * 100, 0)}`, q[0], q[1] + 10, col, 'center'); }
   }
   for (const r of R.zapatas) {
-    const n = M.nudo(r.id); if (!n || !r.a) continue; const cx = n.x + r.c[0], cy = n.y + r.c[1], col = caja(rect(cx, cy, r.a, r.b, n.z), r.h, r.cumple);
+    const n = M.nudo(r.id); if (!n || !r.a || !vis.veNudo(r.id)) continue; const cx = n.x + r.c[0], cy = n.y + r.c[1], col = caja(rect(cx, cy, r.a, r.b, n.z), r.h, r.cumple);
     if (r.pil.placa) { // placa y pernos; en rojo si no cumplen
       const A = rect(n.x + r.pil.px, n.y + r.pil.py, r.pil.c1, r.pil.c2, n.z), q = placaDe(r.id), cp = q && !q.cumple ? '#c62828' : '#37474f'; A.forEach((p, i) => linea(p, A[(i + 1) % 4], cp, 1.6));
       if (q && modo === 'cim') for (const [i, [x, y]] of q.B.entries()) { const X = n.x + x / 1000, Y = n.y + y / 1000, L = q.p.L / 1000; linea([X, Y, n.z + 0.04], [X, Y, n.z - L], cp, 1.6); if (q.p.ext === 'patilla') { const [u, v] = q.pats[i], t = q.p.pat / 1000; linea([X, Y, n.z - L], [X + u * t, Y + v * t, n.z - L], cp, 1.6); } }
@@ -169,8 +169,8 @@ vis.capaCalculo = function (g, lin, txt) {
   // sin calcular: la medianería con un trazo y la centradora prevista a trazos
   const nz = nudosZapata(M), ids = new Set(nz.map(n => n.id)), linea = trazo(g), L = 0.6, d = 0.25;
   for (const n of nz) {
-    const z = zapataDe(M, n.id); if (z.sx) linea([n.x + z.sx * d, n.y - L, n.z], [n.x + z.sx * d, n.y + L, n.z], '#8d6e63', 3); if (z.sy) linea([n.x - L, n.y + z.sy * d, n.z], [n.x + L, n.y + z.sy * d, n.z], '#8d6e63', 3);
-    for (const [u, f] of [z.sx && [[-z.sx, 0], z.cx], z.sy && [[0, -z.sy], z.cy]].filter(Boolean)) { const q = destinoCentradora(M, n, u, f, ids); if (q) { g.setLineDash([6, 5]); linea([n.x, n.y, n.z], [q.x, q.y, q.z], '#8d6e63', 2.5); g.setLineDash([]); } }
+    if (!vis.veNudo(n.id)) continue; const z = zapataDe(M, n.id); if (z.sx) linea([n.x + z.sx * d, n.y - L, n.z], [n.x + z.sx * d, n.y + L, n.z], '#8d6e63', 3); if (z.sy) linea([n.x - L, n.y + z.sy * d, n.z], [n.x + L, n.y + z.sy * d, n.z], '#8d6e63', 3);
+    for (const [u, f] of [z.sx && [[-z.sx, 0], z.cx], z.sy && [[0, -z.sy], z.cy]].filter(Boolean)) { const q = destinoCentradora(M, n, u, f, ids); if (q && vis.veNudo(q.id)) { g.setLineDash([6, 5]); linea([n.x, n.y, n.z], [q.x, q.y, q.z], '#8d6e63', 2.5); g.setLineDash([]); } }
   }
   txt('Trazo marrón: medianería · a trazos: centradora prevista', 120, 20, '#5d4037');
 };
