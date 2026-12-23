@@ -1,0 +1,11 @@
+# Copia antigua del programa y página de consulta: no forman parte del programa
+/metalica.zip
+/Placas de Anclaje*
+
+# Archivos de trabajo
+/.claude/worktrees/
+/.claude/settings.local.json
+__pycache__/
+Thumbs.db
+desktop.ini
+.DS_Store

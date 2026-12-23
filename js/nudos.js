@@ -1,0 +1,111 @@
+/* Encuentros en los nudos: qué barra pasa y cuáles se cortan contra ella.
+   En cada nudo pasa una sola línea (una barra o dos alineadas) y las demás terminan en su cara. Criterio general M.nud.paso
+   ('pilar' o 'viga') y, en cada nudo, n.un: null (general), 'pilar', 'viga', 'b<id>' (pasa la línea de esa barra) o 'ejes' (sin recortar).
+   Cada extremo de barra queda definido por c, distancia en metros del nudo a su final por el eje (negativa si se prolonga), y el plano de corte {p, n} */
+'use strict';
+const NUD_DEF = () => ({ paso: 'pilar', calc: 1, enr: 'sup' }); // calc: 1 luces entre caras, con el nudo rígido; 0 entre ejes
+const validarNud = n => ({ paso: n && n.paso === 'viga' ? 'viga' : 'pilar', calc: n && n.calc === 0 ? 0 : 1, enr: n && ENRASES[n.enr] ? n.enr : 'sup' });
+/* Enrase de vigas: qué parte de la viga va en la línea entre sus nudos. En pilares y cerchas, siempre el eje */
+const validarUnion = u => u === 'pilar' || u === 'viga' || u === 'ejes' || /^b[1-9]\d*$/.test(u) ? u : null;
+const ENRASES = { sup: 'Cara superior', eje: 'Eje', inf: 'Cara inferior' };
+const PASOS = { pilar: 'Pasa el pilar', viga: 'Pasa la viga' };
+
+/* Tramos de pilar: verticales que, bajando de uno en otro, llegan a un apoyo. Un montante de cercha no lo es, tampoco si debajo de la cercha hay un pilar de hastial: nace articulado en un cordón que pasa de largo y a él llega una barra inclinada del mismo plano */
+function tramosPilar(m) {
+  const sube = new Map(), P = new Set(), q = m.nudos.filter(n => n.ap[2]).map(n => n.id), visto = new Set(q);
+  for (const b of m.barras) { if (esTirante(b.sec)) continue; const u = V.sub(m.pos(b.j), m.pos(b.i)); if (Math.abs(u[2]) < 0.8 * V.len(u)) continue; const [a, c] = u[2] > 0 ? [b.i, b.j] : [b.j, b.i]; if (!sube.has(a)) sube.set(a, []); sube.get(a).push([c, b.id]); }
+  const dir = b => V.norm(V.sub(m.pos(b.j), m.pos(b.i))), en = n => m.barras.filter(b => b.i === n || b.j === n), montante = (n, c, id) => {
+    const v = m.barra(id), l = en(n); if (!(v.i === n ? v.ri : v.rj)) return false; const cor = l.filter(b => b.pz !== v.pz && Math.abs(dir(b)[2]) < 0.7 && !esTirante(b.sec) && l.some(o => o !== b && o.pz === b.pz && Math.abs(V.dot(dir(o), dir(b))) > 0.97)); if (!cor.length) return false;
+    return [...l, ...en(c)].some(b => { const u = dir(b), h = Math.hypot(u[0], u[1]), z = Math.abs(u[2]); return z > 0.1 && z < 0.97 && !esTirante(b.sec) && cor.some(k => { const w = dir(k); return Math.abs(u[0] * w[1] - u[1] * w[0]) < 0.05 * h; }); });
+  };
+  while (q.length) { const n = q.pop(); for (const [c, id] of sube.get(n) || []) { if (montante(n, c, id)) continue; P.add(id); if (!visto.has(c)) { visto.add(c); q.push(c); } } }
+  return P;
+}
+
+/* Barras de cercha: en un mismo plano vertical con una barra inclinada y formando triángulo. Sus ejes tienen que concurrir */
+function piezasCercha(en, pilares) {
+  const P = new Set(); for (const l of en.values()) for (const q of l) {
+    if (pilares.has(q.b.id) || Math.hypot(q.d[0], q.d[1]) < 0.2) continue; const N = V.norm([q.d[1], -q.d[0], 0]), g = l.filter(r => !pilares.has(r.b.id) && Math.abs(V.dot(r.d, N)) < 0.05); if (g.length < 3) continue; // las que siguen de largo cuentan por dos
+    if (g.some(r => r !== q && V.dot(r.d, q.d) > -0.5 && [q, r].some(t => Math.abs(t.d[2]) > 0.2 && Math.abs(t.d[2]) < 0.98))) { P.add(q.b.pz); g.forEach(r => { if (V.dot(r.d, q.d) > -0.5) P.add(r.b.pz); }); }
+  }
+  // el tirante de una cercha de pendolón: sus dos extremos llegan a los pares y del centro solo cuelga un montante
+  const T = new Map(); for (const l of en.values()) for (const q of l) {
+    if (P.has(q.b.pz) || pilares.has(q.b.id) || Math.hypot(q.d[0], q.d[1]) < 0.2) continue; const N = V.norm([q.d[1], -q.d[0], 0]), g = l.filter(r => P.has(r.b.pz) && !pilares.has(r.b.id) && Math.abs(V.dot(r.d, N)) < 0.05), o = T.get(q.b.pz) || { fin: 0, medio: 0 }; T.set(q.b.pz, o);
+    if (l.some(r => r !== q && r.b.pz === q.b.pz)) o.medio += g.length; else if (g.some(r => Math.abs(r.d[2]) > 0.2 && Math.abs(r.d[2]) < 0.98)) o.fin++;
+  } for (const [pz, o] of T) if (o.fin === 2 && o.medio) P.add(pz);
+  return P;
+}
+/* Desplazamiento de la barra respecto a la línea entre sus nudos para que su cara superior (o inferior) quede en ella */
+function desfaseBarra(b, e, enr) {
+  if (enr === 'eje') return [0, 0, 0]; const w = Math.abs(e.z[2]) >= Math.abs(e.y[2]) ? e.z : e.y, u = V.mul(w, w[2] < 0 ? -1 : 1), /* una correa girada con el faldón se enrasa con él, no por su esquina */ h = geometriaSeccion(b.sec, 3).flatMap(g => g.ext).map(([y, z]) => V.dot(V.add(V.mul(e.y, y), V.mul(e.z, z)), u)); return V.mul(u, -(enr === 'inf' ? Math.min(...h) : Math.max(...h)) / 1000);
+}
+
+/* Salida de la sección de la barra q (su caja envolvente) en la dirección d, desde un punto separado o del nudo: distancia y cara.
+   llega: la barra que se corta, para saber si entra entre las alas de un perfil en I y toca el alma */
+function salidaBarra(q, d, o, llega) {
+  const p = propiedades(q.b.sec), e = q.e, s0 = V.sub(o, q.o), cara = (n, x) => ({ t: Math.max(0, (x / 1000 - V.dot(n, s0)) / V.dot(d, n)), n, x: x / 1000 + V.dot(n, q.o) }); let r = null;
+  for (const [v, s, x] of [[e.y, 1, p.y1], [e.y, -1, -p.y0], [e.z, 1, p.z1], [e.z, -1, -p.z0]]) { if (s * V.dot(d, v) < 0.17) continue; const c = cara(V.mul(v, s), x); if (!r || c.t < r.t) r = c; }
+  const pf = (PERFILES[q.b.sec.tipo] || {})[q.b.sec.perfil];
+  const pilar = Math.abs(e.x[2]) > 0.8; if (r && llega && pf && !q.b.sec.doble && FAM_I.includes(q.b.sec.tipo) && Math.abs(V.dot(r.n, e.y)) > 0.9 && Math.abs(V.dot(d, e.z)) < (pilar ? 0.17 : 0.35)) {
+    const l = propiedades(llega.b.sec), a = [[l.y0, l.z0], [l.y0, l.z1], [l.y1, l.z0], [l.y1, l.z1]].map(([y, z]) => V.dot(V.add(V.add(V.mul(llega.e.y, y), V.mul(llega.e.z, z)), V.mul(s0, 1000)), e.z)), lo = Math.min(...a), hi = Math.max(...a), H = pf.h / 2 + 0.5, li = H - pf.tf, es = (l.y1 - l.y0) / 2 * Math.abs(V.dot(llega.e.y, e.z)); // es: lo que asoma una esquina del ala si la viga está algo girada; se va con la entalla
+    // en un pilar tiene que caber entre las alas; una viga secundaria llega al alma con el ala entallada si va enrasada, y con las dos si es del mismo canto
+    if (pilar ? lo >= -li && hi <= li : lo + es >= -H && hi - es <= H) r = cara(r.n, pf.tw / 2);
+  }
+  return r;
+}
+
+/* Todos los encuentros: {ext: Map('idBarra/lado' → {c, p, n}), nudos: Map(id → {pasa: [ids], cortadas: [[id, c]], modo})} */
+function encuentros(m) {
+  const k = 'encuentros'; if (m._memo && m._memo.has(k)) return m._memo.get(k);
+  const pilares = tramosPilar(m), en = new Map(), ext = new Map(), nudos = new Map(), desf = new Map();
+  for (const b of m.barras) {
+    if (esTirante(b.sec)) continue; const A = m.pos(b.i), B = m.pos(b.j), L = V.len(V.sub(B, A)); if (L < TOL) continue; const e = ejesLocales(A, B, b.giro);
+    for (const [id, lado, d] of [[b.i, 0, e.x], [b.j, 1, V.mul(e.x, -1)]]) { if (!en.has(id)) en.set(id, []); en.get(id).push({ b, e, L, lado, d }); }
+  }
+  const cercha = piezasCercha(en, pilares); for (const l of en.values()) for (const q of l) { if (!desf.has(q.b.id)) desf.set(q.b.id, desfaseBarra(q.b, q.e, Math.abs(q.e.x[2]) > 0.8 ? 'eje' : q.b.enr || (cercha.has(q.b.pz) ? 'eje' : m.nud.enr))); q.o = desf.get(q.b.id); }
+  for (const n of m.nudos) {
+    const l = en.get(n.id); if (!l || l.length < 2) continue; const un = n.un || m.nud.paso, O = [n.x, n.y, n.z]; if (un === 'ejes') { nudos.set(n.id, { pasa: [], cortadas: [], modo: un }); continue; }
+    const lineas = []; for (const q of l) { const g = lineas.find(g => g.length === 1 && V.dot(g[0].d, q.d) < -0.9995); if (g) g.push(q); else lineas.push([q]); }
+    if (lineas.length < 2) continue;
+    const alto = q => { const p = propiedades(q.b.sec); return Math.max(p.b, p.h); }, vert = g => Math.abs(g[0].d[2]) > 0.8 && (n.un === 'pilar' || g.some(q => pilares.has(q.b.id))), esta = un[0] === 'b' && lineas.find(g => g.some(q => 'b' + q.b.id === un));
+    // cumbreras y quiebros: dos barras iguales que se encuentran casi de frente cuentan como una línea que pasa
+    const pareja = p => p.length === 1 && lineas.find(g => g !== p && g.length === 1 && vert(g) === vert(p) && V.dot(g[0].d, p[0].d) < -0.5 && JSON.stringify(g[0].b.sec) === JSON.stringify(p[0].b.sec));
+    const modo = un[0] === 'b' ? m.nud.paso : un, nota = g => [g === esta ? 1 : 0, modo === 'pilar' ? +vert(g) : +!vert(g), pareja(g) ? 2 : g.length, Math.max(...g.map(alto)), -Math.min(...g.map(q => q.b.id))];
+    lineas.sort((a, b) => { const x = nota(a), y = nota(b); for (let i = 0; i < x.length; i++) if (Math.abs(x[i] - y[i]) > 1e-9) return y[i] - x[i]; return 0; });
+    const P = lineas[0], otras = lineas.slice(1), info = { pasa: P.map(q => q.b.id), cortadas: [], modo: un }, pon = (q, c, p, v) => ext.set(q.b.id + '/' + q.lado, { c, p, n: v });
+    const ing = !esta && pareja(P); // se cortan por la bisectriz
+    if (ing) { const v = V.norm(V.sub(P[0].d, ing[0].d)); pon(P[0], 0, O, v); pon(ing[0], 0, O, v); info.inglete = ing[0].b.id; }
+    else if (P.length === 1 && !n.ap.some(Boolean)) { // la que pasa y acaba aquí se prolonga hasta la cara exterior de las que recibe
+      const d = V.mul(P[0].d, -1); let s = null; for (const q of otras.flat()) { const r = salidaBarra(q, d, P[0].o); if (r && (!s || r.t > s.t)) s = r; }
+      if (s && s.t < 0.45 * P[0].L) pon(P[0], -s.t, V.add(O, V.mul(s.n, s.x)), s.n);
+    }
+    // empalme de dos pilares: en la cara superior de la viga más alta que llega, no en el eje del nudo
+    let topes = P; // barras contra las que se cortan las demás: con empalme, solo el pilar de abajo
+    if (P.length === 2 && vert(P) && P[0].b.pz !== P[1].b.pz) {
+      const [ar, ab] = P[0].d[2] > 0 ? P : [P[1], P[0]], t = Math.max(0, ...otras.flat().map(q => (salidaBarra(q, ar.d, ar.o) || { t: 0 }).t)); topes = [ab];
+      if (t > 0 && t < 0.45 * ar.L) { const p = V.add(O, V.mul(ar.d, t)); for (const [q, c] of [[ar, t], [ab, -t]]) ext.set(q.b.id + '/' + q.lado, { c, p, n: ar.d, empalme: true }); info.empalme = t; }
+    }
+    for (const g of otras) for (const q of g) {
+      if (ing && q === ing[0]) continue; let s = null; for (const p of topes) { const r = salidaBarra(p, q.d, q.o, q); if (r && (!s || r.t > s.t)) s = r; }
+      if (!s || s.t > 0.45 * q.L) continue; pon(q, s.t, V.add(O, V.mul(s.n, s.x)), s.n); info.cortadas.push([q.b.id, s.t]);
+    }
+    nudos.set(n.id, info);
+  }
+  const R = { ext, nudos, desf, cercha }; if (m._memo) m._memo.set(k, R); return R;
+}
+const corteDe = (m, b, lado) => encuentros(m).ext.get(b.id + '/' + lado) || null;
+/* Brazos rígidos de un tramo para el cálculo: [en el inicio, en el final]. Un empalme no es un corte: el pilar sigue */
+function brazos(m, b) {
+  if (!m.nud.calc || esTirante(b.sec)) return [0, 0]; const c = [0, 1].map(l => { const q = corteDe(m, b, l); return q && !q.empalme ? Math.max(0, q.c) : 0; }), L = m.largo(b), t = c[0] + c[1]; return t > 0.5 * L ? c.map(v => v * 0.5 * L / t) : c;
+}
+/* Longitud real de una barra completa: de cara a cara, o prolongada en sus extremos */
+function largoReal(m, z) { const a = corteDe(m, z.bs[0], 0), b = corteDe(m, z.bs[z.bs.length - 1], 1); return m.largo(z) - (a ? a.c : 0) - (b ? b.c : 0); }
+/* Trozos en que se dibuja una barra: cada uno con el corte de sus extremos y de qué extremo es (ki, kj: 'barra/lado') */
+function trozosBarra(m, z) {
+  const T = [], o = encuentros(m).desf.get(z.bs[0].id) || [0, 0, 0]; let t = null; z.bs.forEach((b, k) => { const i = corteDe(m, b, 0), j = corteDe(m, b, 1); if (!t || i) { if (t) T.push(t); t = { a: V.add(m.pos(b.i), o), ci: i, ki: b.id + '/0' }; } t.b = V.add(m.pos(b.j), o); t.cj = j; t.kj = b.id + '/1'; if (j) { T.push(t); t = null; } }); if (t) T.push(t); return T;
+}
+/* Líneas que pueden pasar por un nudo: [[clave, barras]] */
+function lineasNudo(m, id) {
+  const l = m.barras.filter(b => (b.i === id || b.j === id) && !esTirante(b.sec) && m.largo(b) > TOL).map(b => ({ b, d: V.norm(V.sub(m.pos(b.i === id ? b.j : b.i), m.pos(id))) })), g = [];
+  for (const q of l) { const h = g.find(h => h.length === 1 && V.dot(h[0].d, q.d) < -0.9995); if (h) h.push(q); else g.push([q]); } return g.map(h => ['b' + Math.min(...h.map(q => q.b.id)), h.map(q => q.b)]);
+}

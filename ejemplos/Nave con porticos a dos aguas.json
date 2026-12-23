@@ -1,0 +1,3265 @@
+{
+ "formato": "estructura3d",
+ "version": 1,
+ "nombre": "Nave con pórticos a dos aguas",
+ "nudos": [
+  {
+   "id": 1,
+   "x": 0,
+   "y": 0,
+   "z": 0,
+   "ap": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "ej": null
+  },
+  {
+   "id": 2,
+   "x": 0,
+   "y": 0,
+   "z": 5,
+   "ap": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "ej": null
+  },
+  {
+   "id": 3,
+   "x": 15,
+   "y": 0,
+   "z": 0,
+   "ap": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "ej": null
+  },
+  {
+   "id": 4,
+   "x": 15,
+   "y": 0,
+   "z": 5,
+   "ap": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "ej": null
+  },
+  {
+   "id": 5,
+   "x": 7.5,
+   "y": 0,
+   "z": 6.5,
+   "ap": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "ej": null
+  },
+  {
+   "id": 6,
+   "x": 0,
+   "y": 5,
+   "z": 0,
+   "ap": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "ej": null
+  },
+  {
+   "id": 7,
+   "x": 0,
+   "y": 5,
+   "z": 5,
+   "ap": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "ej": null
+  },
+  {
+   "id": 8,
+   "x": 15,
+   "y": 5,
+   "z": 0,
+   "ap": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "ej": null
+  },
+  {
+   "id": 9,
+   "x": 15,
+   "y": 5,
+   "z": 5,
+   "ap": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "ej": null
+  },
+  {
+   "id": 10,
+   "x": 7.5,
+   "y": 5,
+   "z": 6.5,
+   "ap": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "ej": null
+  },
+  {
+   "id": 11,
+   "x": 0,
+   "y": 10,
+   "z": 0,
+   "ap": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "ej": null
+  },
+  {
+   "id": 12,
+   "x": 0,
+   "y": 10,
+   "z": 5,
+   "ap": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "ej": null
+  },
+  {
+   "id": 13,
+   "x": 15,
+   "y": 10,
+   "z": 0,
+   "ap": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "ej": null
+  },
+  {
+   "id": 14,
+   "x": 15,
+   "y": 10,
+   "z": 5,
+   "ap": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "ej": null
+  },
+  {
+   "id": 15,
+   "x": 7.5,
+   "y": 10,
+   "z": 6.5,
+   "ap": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "ej": null
+  },
+  {
+   "id": 16,
+   "x": 0,
+   "y": 15,
+   "z": 0,
+   "ap": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "ej": null
+  },
+  {
+   "id": 17,
+   "x": 0,
+   "y": 15,
+   "z": 5,
+   "ap": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "ej": null
+  },
+  {
+   "id": 18,
+   "x": 15,
+   "y": 15,
+   "z": 0,
+   "ap": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "ej": null
+  },
+  {
+   "id": 19,
+   "x": 15,
+   "y": 15,
+   "z": 5,
+   "ap": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "ej": null
+  },
+  {
+   "id": 20,
+   "x": 7.5,
+   "y": 15,
+   "z": 6.5,
+   "ap": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "ej": null
+  },
+  {
+   "id": 21,
+   "x": 0,
+   "y": 20,
+   "z": 0,
+   "ap": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "ej": null
+  },
+  {
+   "id": 22,
+   "x": 0,
+   "y": 20,
+   "z": 5,
+   "ap": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "ej": null
+  },
+  {
+   "id": 23,
+   "x": 15,
+   "y": 20,
+   "z": 0,
+   "ap": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "ej": null
+  },
+  {
+   "id": 24,
+   "x": 15,
+   "y": 20,
+   "z": 5,
+   "ap": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "ej": null
+  },
+  {
+   "id": 25,
+   "x": 7.5,
+   "y": 20,
+   "z": 6.5,
+   "ap": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "ej": null
+  },
+  {
+   "id": 26,
+   "x": 7.5,
+   "y": 0,
+   "z": 0,
+   "ap": [
+    1,
+    1,
+    1,
+    0,
+    0,
+    0
+   ],
+   "ej": null
+  },
+  {
+   "id": 27,
+   "x": 7.5,
+   "y": 20,
+   "z": 0,
+   "ap": [
+    1,
+    1,
+    1,
+    0,
+    0,
+    0
+   ],
+   "ej": null
+  },
+  {
+   "id": 28,
+   "x": 1.5,
+   "y": 0,
+   "z": 5.3,
+   "ap": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "ej": null
+  },
+  {
+   "id": 29,
+   "x": 1.5,
+   "y": 5,
+   "z": 5.3,
+   "ap": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "ej": null
+  },
+  {
+   "id": 30,
+   "x": 1.5,
+   "y": 10,
+   "z": 5.3,
+   "ap": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "ej": null
+  },
+  {
+   "id": 31,
+   "x": 1.5,
+   "y": 15,
+   "z": 5.3,
+   "ap": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "ej": null
+  },
+  {
+   "id": 32,
+   "x": 1.5,
+   "y": 20,
+   "z": 5.3,
+   "ap": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "ej": null
+  },
+  {
+   "id": 33,
+   "x": 3,
+   "y": 0,
+   "z": 5.6,
+   "ap": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "ej": null
+  },
+  {
+   "id": 34,
+   "x": 3,
+   "y": 5,
+   "z": 5.6,
+   "ap": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "ej": null
+  },
+  {
+   "id": 35,
+   "x": 3,
+   "y": 10,
+   "z": 5.6,
+   "ap": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "ej": null
+  },
+  {
+   "id": 36,
+   "x": 3,
+   "y": 15,
+   "z": 5.6,
+   "ap": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "ej": null
+  },
+  {
+   "id": 37,
+   "x": 3,
+   "y": 20,
+   "z": 5.6,
+   "ap": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "ej": null
+  },
+  {
+   "id": 38,
+   "x": 4.5,
+   "y": 0,
+   "z": 5.9,
+   "ap": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "ej": null
+  },
+  {
+   "id": 39,
+   "x": 4.5,
+   "y": 5,
+   "z": 5.9,
+   "ap": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "ej": null
+  },
+  {
+   "id": 40,
+   "x": 4.5,
+   "y": 10,
+   "z": 5.9,
+   "ap": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "ej": null
+  },
+  {
+   "id": 41,
+   "x": 4.5,
+   "y": 15,
+   "z": 5.9,
+   "ap": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "ej": null
+  },
+  {
+   "id": 42,
+   "x": 4.5,
+   "y": 20,
+   "z": 5.9,
+   "ap": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "ej": null
+  },
+  {
+   "id": 43,
+   "x": 6,
+   "y": 0,
+   "z": 6.2,
+   "ap": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "ej": null
+  },
+  {
+   "id": 44,
+   "x": 6,
+   "y": 5,
+   "z": 6.2,
+   "ap": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "ej": null
+  },
+  {
+   "id": 45,
+   "x": 6,
+   "y": 10,
+   "z": 6.2,
+   "ap": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "ej": null
+  },
+  {
+   "id": 46,
+   "x": 6,
+   "y": 15,
+   "z": 6.2,
+   "ap": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "ej": null
+  },
+  {
+   "id": 47,
+   "x": 6,
+   "y": 20,
+   "z": 6.2,
+   "ap": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "ej": null
+  },
+  {
+   "id": 48,
+   "x": 13.5,
+   "y": 0,
+   "z": 5.3,
+   "ap": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "ej": null
+  },
+  {
+   "id": 49,
+   "x": 13.5,
+   "y": 5,
+   "z": 5.3,
+   "ap": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "ej": null
+  },
+  {
+   "id": 50,
+   "x": 13.5,
+   "y": 10,
+   "z": 5.3,
+   "ap": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "ej": null
+  },
+  {
+   "id": 51,
+   "x": 13.5,
+   "y": 15,
+   "z": 5.3,
+   "ap": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "ej": null
+  },
+  {
+   "id": 52,
+   "x": 13.5,
+   "y": 20,
+   "z": 5.3,
+   "ap": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "ej": null
+  },
+  {
+   "id": 53,
+   "x": 12,
+   "y": 0,
+   "z": 5.6,
+   "ap": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "ej": null
+  },
+  {
+   "id": 54,
+   "x": 12,
+   "y": 5,
+   "z": 5.6,
+   "ap": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "ej": null
+  },
+  {
+   "id": 55,
+   "x": 12,
+   "y": 10,
+   "z": 5.6,
+   "ap": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "ej": null
+  },
+  {
+   "id": 56,
+   "x": 12,
+   "y": 15,
+   "z": 5.6,
+   "ap": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "ej": null
+  },
+  {
+   "id": 57,
+   "x": 12,
+   "y": 20,
+   "z": 5.6,
+   "ap": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "ej": null
+  },
+  {
+   "id": 58,
+   "x": 10.5,
+   "y": 0,
+   "z": 5.9,
+   "ap": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "ej": null
+  },
+  {
+   "id": 59,
+   "x": 10.5,
+   "y": 5,
+   "z": 5.9,
+   "ap": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "ej": null
+  },
+  {
+   "id": 60,
+   "x": 10.5,
+   "y": 10,
+   "z": 5.9,
+   "ap": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "ej": null
+  },
+  {
+   "id": 61,
+   "x": 10.5,
+   "y": 15,
+   "z": 5.9,
+   "ap": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "ej": null
+  },
+  {
+   "id": 62,
+   "x": 10.5,
+   "y": 20,
+   "z": 5.9,
+   "ap": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "ej": null
+  },
+  {
+   "id": 63,
+   "x": 9,
+   "y": 0,
+   "z": 6.2,
+   "ap": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "ej": null
+  },
+  {
+   "id": 64,
+   "x": 9,
+   "y": 5,
+   "z": 6.2,
+   "ap": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "ej": null
+  },
+  {
+   "id": 65,
+   "x": 9,
+   "y": 10,
+   "z": 6.2,
+   "ap": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "ej": null
+  },
+  {
+   "id": 66,
+   "x": 9,
+   "y": 15,
+   "z": 6.2,
+   "ap": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "ej": null
+  },
+  {
+   "id": 67,
+   "x": 9,
+   "y": 20,
+   "z": 6.2,
+   "ap": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "ej": null
+  }
+ ],
+ "barras": [
+  {
+   "id": 1,
+   "i": 1,
+   "j": 2,
+   "giro": 0,
+   "ri": 0,
+   "rj": 0,
+   "pz": 1,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "HEB",
+    "perfil": "HEB 220",
+    "doble": null
+   }
+  },
+  {
+   "id": 2,
+   "i": 3,
+   "j": 4,
+   "giro": 0,
+   "ri": 0,
+   "rj": 0,
+   "pz": 2,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "HEB",
+    "perfil": "HEB 220",
+    "doble": null
+   }
+  },
+  {
+   "id": 3,
+   "i": 2,
+   "j": 28,
+   "giro": 0,
+   "ri": 0,
+   "rj": 0,
+   "pz": 3,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 330",
+    "doble": null
+   }
+  },
+  {
+   "id": 4,
+   "i": 4,
+   "j": 48,
+   "giro": 0,
+   "ri": 0,
+   "rj": 0,
+   "pz": 4,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 330",
+    "doble": null
+   }
+  },
+  {
+   "id": 5,
+   "i": 6,
+   "j": 7,
+   "giro": 0,
+   "ri": 0,
+   "rj": 0,
+   "pz": 5,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "HEB",
+    "perfil": "HEB 220",
+    "doble": null
+   }
+  },
+  {
+   "id": 6,
+   "i": 8,
+   "j": 9,
+   "giro": 0,
+   "ri": 0,
+   "rj": 0,
+   "pz": 6,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "HEB",
+    "perfil": "HEB 220",
+    "doble": null
+   }
+  },
+  {
+   "id": 7,
+   "i": 7,
+   "j": 29,
+   "giro": 0,
+   "ri": 0,
+   "rj": 0,
+   "pz": 7,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 330",
+    "doble": null
+   }
+  },
+  {
+   "id": 8,
+   "i": 9,
+   "j": 49,
+   "giro": 0,
+   "ri": 0,
+   "rj": 0,
+   "pz": 8,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 330",
+    "doble": null
+   }
+  },
+  {
+   "id": 9,
+   "i": 11,
+   "j": 12,
+   "giro": 0,
+   "ri": 0,
+   "rj": 0,
+   "pz": 9,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "HEB",
+    "perfil": "HEB 220",
+    "doble": null
+   }
+  },
+  {
+   "id": 10,
+   "i": 13,
+   "j": 14,
+   "giro": 0,
+   "ri": 0,
+   "rj": 0,
+   "pz": 10,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "HEB",
+    "perfil": "HEB 220",
+    "doble": null
+   }
+  },
+  {
+   "id": 11,
+   "i": 12,
+   "j": 30,
+   "giro": 0,
+   "ri": 0,
+   "rj": 0,
+   "pz": 11,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 330",
+    "doble": null
+   }
+  },
+  {
+   "id": 12,
+   "i": 14,
+   "j": 50,
+   "giro": 0,
+   "ri": 0,
+   "rj": 0,
+   "pz": 12,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 330",
+    "doble": null
+   }
+  },
+  {
+   "id": 13,
+   "i": 16,
+   "j": 17,
+   "giro": 0,
+   "ri": 0,
+   "rj": 0,
+   "pz": 13,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "HEB",
+    "perfil": "HEB 220",
+    "doble": null
+   }
+  },
+  {
+   "id": 14,
+   "i": 18,
+   "j": 19,
+   "giro": 0,
+   "ri": 0,
+   "rj": 0,
+   "pz": 14,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "HEB",
+    "perfil": "HEB 220",
+    "doble": null
+   }
+  },
+  {
+   "id": 15,
+   "i": 17,
+   "j": 31,
+   "giro": 0,
+   "ri": 0,
+   "rj": 0,
+   "pz": 15,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 330",
+    "doble": null
+   }
+  },
+  {
+   "id": 16,
+   "i": 19,
+   "j": 51,
+   "giro": 0,
+   "ri": 0,
+   "rj": 0,
+   "pz": 16,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 330",
+    "doble": null
+   }
+  },
+  {
+   "id": 17,
+   "i": 21,
+   "j": 22,
+   "giro": 0,
+   "ri": 0,
+   "rj": 0,
+   "pz": 17,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "HEB",
+    "perfil": "HEB 220",
+    "doble": null
+   }
+  },
+  {
+   "id": 18,
+   "i": 23,
+   "j": 24,
+   "giro": 0,
+   "ri": 0,
+   "rj": 0,
+   "pz": 18,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "HEB",
+    "perfil": "HEB 220",
+    "doble": null
+   }
+  },
+  {
+   "id": 19,
+   "i": 22,
+   "j": 32,
+   "giro": 0,
+   "ri": 0,
+   "rj": 0,
+   "pz": 19,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 330",
+    "doble": null
+   }
+  },
+  {
+   "id": 20,
+   "i": 24,
+   "j": 52,
+   "giro": 0,
+   "ri": 0,
+   "rj": 0,
+   "pz": 20,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 330",
+    "doble": null
+   }
+  },
+  {
+   "id": 21,
+   "i": 26,
+   "j": 5,
+   "giro": 0,
+   "ri": 0,
+   "rj": 1,
+   "pz": 21,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "HEB",
+    "perfil": "HEB 160",
+    "doble": null
+   }
+  },
+  {
+   "id": 22,
+   "i": 27,
+   "j": 25,
+   "giro": 0,
+   "ri": 0,
+   "rj": 1,
+   "pz": 22,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "HEB",
+    "perfil": "HEB 160",
+    "doble": null
+   }
+  },
+  {
+   "id": 23,
+   "i": 2,
+   "j": 7,
+   "giro": 0,
+   "ri": 0,
+   "rj": 0,
+   "pz": 23,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 140",
+    "doble": null
+   }
+  },
+  {
+   "id": 24,
+   "i": 7,
+   "j": 12,
+   "giro": 0,
+   "ri": 0,
+   "rj": 0,
+   "pz": 23,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 140",
+    "doble": null
+   }
+  },
+  {
+   "id": 25,
+   "i": 12,
+   "j": 17,
+   "giro": 0,
+   "ri": 0,
+   "rj": 0,
+   "pz": 23,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 140",
+    "doble": null
+   }
+  },
+  {
+   "id": 26,
+   "i": 17,
+   "j": 22,
+   "giro": 0,
+   "ri": 0,
+   "rj": 0,
+   "pz": 23,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 140",
+    "doble": null
+   }
+  },
+  {
+   "id": 27,
+   "i": 5,
+   "j": 10,
+   "giro": 0,
+   "ri": 0,
+   "rj": 0,
+   "pz": 27,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 140",
+    "doble": null
+   }
+  },
+  {
+   "id": 28,
+   "i": 10,
+   "j": 15,
+   "giro": 0,
+   "ri": 0,
+   "rj": 0,
+   "pz": 27,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 140",
+    "doble": null
+   }
+  },
+  {
+   "id": 29,
+   "i": 15,
+   "j": 20,
+   "giro": 0,
+   "ri": 0,
+   "rj": 0,
+   "pz": 27,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 140",
+    "doble": null
+   }
+  },
+  {
+   "id": 30,
+   "i": 20,
+   "j": 25,
+   "giro": 0,
+   "ri": 0,
+   "rj": 0,
+   "pz": 27,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 140",
+    "doble": null
+   }
+  },
+  {
+   "id": 31,
+   "i": 4,
+   "j": 9,
+   "giro": 0,
+   "ri": 0,
+   "rj": 0,
+   "pz": 31,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 140",
+    "doble": null
+   }
+  },
+  {
+   "id": 32,
+   "i": 9,
+   "j": 14,
+   "giro": 0,
+   "ri": 0,
+   "rj": 0,
+   "pz": 31,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 140",
+    "doble": null
+   }
+  },
+  {
+   "id": 33,
+   "i": 14,
+   "j": 19,
+   "giro": 0,
+   "ri": 0,
+   "rj": 0,
+   "pz": 31,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 140",
+    "doble": null
+   }
+  },
+  {
+   "id": 34,
+   "i": 19,
+   "j": 24,
+   "giro": 0,
+   "ri": 0,
+   "rj": 0,
+   "pz": 31,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 140",
+    "doble": null
+   }
+  },
+  {
+   "id": 35,
+   "i": 28,
+   "j": 33,
+   "giro": 0,
+   "ri": 0,
+   "rj": 0,
+   "pz": 3,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 330",
+    "doble": null
+   }
+  },
+  {
+   "id": 36,
+   "i": 29,
+   "j": 34,
+   "giro": 0,
+   "ri": 0,
+   "rj": 0,
+   "pz": 7,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 330",
+    "doble": null
+   }
+  },
+  {
+   "id": 37,
+   "i": 30,
+   "j": 35,
+   "giro": 0,
+   "ri": 0,
+   "rj": 0,
+   "pz": 11,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 330",
+    "doble": null
+   }
+  },
+  {
+   "id": 38,
+   "i": 31,
+   "j": 36,
+   "giro": 0,
+   "ri": 0,
+   "rj": 0,
+   "pz": 15,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 330",
+    "doble": null
+   }
+  },
+  {
+   "id": 39,
+   "i": 32,
+   "j": 37,
+   "giro": 0,
+   "ri": 0,
+   "rj": 0,
+   "pz": 19,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 330",
+    "doble": null
+   }
+  },
+  {
+   "id": 40,
+   "i": 28,
+   "j": 29,
+   "giro": -11.3099,
+   "ri": 1,
+   "rj": 0,
+   "pz": 35,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 120",
+    "doble": null
+   }
+  },
+  {
+   "id": 41,
+   "i": 29,
+   "j": 30,
+   "giro": -11.3099,
+   "ri": 0,
+   "rj": 0,
+   "pz": 35,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 120",
+    "doble": null
+   }
+  },
+  {
+   "id": 42,
+   "i": 30,
+   "j": 31,
+   "giro": -11.3099,
+   "ri": 0,
+   "rj": 0,
+   "pz": 35,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 120",
+    "doble": null
+   }
+  },
+  {
+   "id": 43,
+   "i": 31,
+   "j": 32,
+   "giro": -11.3099,
+   "ri": 0,
+   "rj": 1,
+   "pz": 35,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 120",
+    "doble": null
+   }
+  },
+  {
+   "id": 44,
+   "i": 33,
+   "j": 38,
+   "giro": 0,
+   "ri": 0,
+   "rj": 0,
+   "pz": 3,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 330",
+    "doble": null
+   }
+  },
+  {
+   "id": 45,
+   "i": 34,
+   "j": 39,
+   "giro": 0,
+   "ri": 0,
+   "rj": 0,
+   "pz": 7,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 330",
+    "doble": null
+   }
+  },
+  {
+   "id": 46,
+   "i": 35,
+   "j": 40,
+   "giro": 0,
+   "ri": 0,
+   "rj": 0,
+   "pz": 11,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 330",
+    "doble": null
+   }
+  },
+  {
+   "id": 47,
+   "i": 36,
+   "j": 41,
+   "giro": 0,
+   "ri": 0,
+   "rj": 0,
+   "pz": 15,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 330",
+    "doble": null
+   }
+  },
+  {
+   "id": 48,
+   "i": 37,
+   "j": 42,
+   "giro": 0,
+   "ri": 0,
+   "rj": 0,
+   "pz": 19,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 330",
+    "doble": null
+   }
+  },
+  {
+   "id": 49,
+   "i": 33,
+   "j": 34,
+   "giro": -11.3099,
+   "ri": 1,
+   "rj": 0,
+   "pz": 36,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 120",
+    "doble": null
+   }
+  },
+  {
+   "id": 50,
+   "i": 34,
+   "j": 35,
+   "giro": -11.3099,
+   "ri": 0,
+   "rj": 0,
+   "pz": 36,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 120",
+    "doble": null
+   }
+  },
+  {
+   "id": 51,
+   "i": 35,
+   "j": 36,
+   "giro": -11.3099,
+   "ri": 0,
+   "rj": 0,
+   "pz": 36,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 120",
+    "doble": null
+   }
+  },
+  {
+   "id": 52,
+   "i": 36,
+   "j": 37,
+   "giro": -11.3099,
+   "ri": 0,
+   "rj": 1,
+   "pz": 36,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 120",
+    "doble": null
+   }
+  },
+  {
+   "id": 53,
+   "i": 38,
+   "j": 43,
+   "giro": 0,
+   "ri": 0,
+   "rj": 0,
+   "pz": 3,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 330",
+    "doble": null
+   }
+  },
+  {
+   "id": 54,
+   "i": 39,
+   "j": 44,
+   "giro": 0,
+   "ri": 0,
+   "rj": 0,
+   "pz": 7,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 330",
+    "doble": null
+   }
+  },
+  {
+   "id": 55,
+   "i": 40,
+   "j": 45,
+   "giro": 0,
+   "ri": 0,
+   "rj": 0,
+   "pz": 11,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 330",
+    "doble": null
+   }
+  },
+  {
+   "id": 56,
+   "i": 41,
+   "j": 46,
+   "giro": 0,
+   "ri": 0,
+   "rj": 0,
+   "pz": 15,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 330",
+    "doble": null
+   }
+  },
+  {
+   "id": 57,
+   "i": 42,
+   "j": 47,
+   "giro": 0,
+   "ri": 0,
+   "rj": 0,
+   "pz": 19,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 330",
+    "doble": null
+   }
+  },
+  {
+   "id": 58,
+   "i": 38,
+   "j": 39,
+   "giro": -11.3099,
+   "ri": 1,
+   "rj": 0,
+   "pz": 37,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 120",
+    "doble": null
+   }
+  },
+  {
+   "id": 59,
+   "i": 39,
+   "j": 40,
+   "giro": -11.3099,
+   "ri": 0,
+   "rj": 0,
+   "pz": 37,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 120",
+    "doble": null
+   }
+  },
+  {
+   "id": 60,
+   "i": 40,
+   "j": 41,
+   "giro": -11.3099,
+   "ri": 0,
+   "rj": 0,
+   "pz": 37,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 120",
+    "doble": null
+   }
+  },
+  {
+   "id": 61,
+   "i": 41,
+   "j": 42,
+   "giro": -11.3099,
+   "ri": 0,
+   "rj": 1,
+   "pz": 37,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 120",
+    "doble": null
+   }
+  },
+  {
+   "id": 62,
+   "i": 43,
+   "j": 5,
+   "giro": 0,
+   "ri": 0,
+   "rj": 0,
+   "pz": 3,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 330",
+    "doble": null
+   }
+  },
+  {
+   "id": 63,
+   "i": 44,
+   "j": 10,
+   "giro": 0,
+   "ri": 0,
+   "rj": 0,
+   "pz": 7,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 330",
+    "doble": null
+   }
+  },
+  {
+   "id": 64,
+   "i": 45,
+   "j": 15,
+   "giro": 0,
+   "ri": 0,
+   "rj": 0,
+   "pz": 11,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 330",
+    "doble": null
+   }
+  },
+  {
+   "id": 65,
+   "i": 46,
+   "j": 20,
+   "giro": 0,
+   "ri": 0,
+   "rj": 0,
+   "pz": 15,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 330",
+    "doble": null
+   }
+  },
+  {
+   "id": 66,
+   "i": 47,
+   "j": 25,
+   "giro": 0,
+   "ri": 0,
+   "rj": 0,
+   "pz": 19,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 330",
+    "doble": null
+   }
+  },
+  {
+   "id": 67,
+   "i": 43,
+   "j": 44,
+   "giro": -11.3099,
+   "ri": 1,
+   "rj": 0,
+   "pz": 38,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 120",
+    "doble": null
+   }
+  },
+  {
+   "id": 68,
+   "i": 44,
+   "j": 45,
+   "giro": -11.3099,
+   "ri": 0,
+   "rj": 0,
+   "pz": 38,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 120",
+    "doble": null
+   }
+  },
+  {
+   "id": 69,
+   "i": 45,
+   "j": 46,
+   "giro": -11.3099,
+   "ri": 0,
+   "rj": 0,
+   "pz": 38,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 120",
+    "doble": null
+   }
+  },
+  {
+   "id": 70,
+   "i": 46,
+   "j": 47,
+   "giro": -11.3099,
+   "ri": 0,
+   "rj": 1,
+   "pz": 38,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 120",
+    "doble": null
+   }
+  },
+  {
+   "id": 71,
+   "i": 48,
+   "j": 53,
+   "giro": 0,
+   "ri": 0,
+   "rj": 0,
+   "pz": 4,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 330",
+    "doble": null
+   }
+  },
+  {
+   "id": 72,
+   "i": 49,
+   "j": 54,
+   "giro": 0,
+   "ri": 0,
+   "rj": 0,
+   "pz": 8,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 330",
+    "doble": null
+   }
+  },
+  {
+   "id": 73,
+   "i": 50,
+   "j": 55,
+   "giro": 0,
+   "ri": 0,
+   "rj": 0,
+   "pz": 12,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 330",
+    "doble": null
+   }
+  },
+  {
+   "id": 74,
+   "i": 51,
+   "j": 56,
+   "giro": 0,
+   "ri": 0,
+   "rj": 0,
+   "pz": 16,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 330",
+    "doble": null
+   }
+  },
+  {
+   "id": 75,
+   "i": 52,
+   "j": 57,
+   "giro": 0,
+   "ri": 0,
+   "rj": 0,
+   "pz": 20,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 330",
+    "doble": null
+   }
+  },
+  {
+   "id": 76,
+   "i": 48,
+   "j": 49,
+   "giro": 11.3099,
+   "ri": 1,
+   "rj": 0,
+   "pz": 39,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 120",
+    "doble": null
+   }
+  },
+  {
+   "id": 77,
+   "i": 49,
+   "j": 50,
+   "giro": 11.3099,
+   "ri": 0,
+   "rj": 0,
+   "pz": 39,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 120",
+    "doble": null
+   }
+  },
+  {
+   "id": 78,
+   "i": 50,
+   "j": 51,
+   "giro": 11.3099,
+   "ri": 0,
+   "rj": 0,
+   "pz": 39,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 120",
+    "doble": null
+   }
+  },
+  {
+   "id": 79,
+   "i": 51,
+   "j": 52,
+   "giro": 11.3099,
+   "ri": 0,
+   "rj": 1,
+   "pz": 39,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 120",
+    "doble": null
+   }
+  },
+  {
+   "id": 80,
+   "i": 53,
+   "j": 58,
+   "giro": 0,
+   "ri": 0,
+   "rj": 0,
+   "pz": 4,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 330",
+    "doble": null
+   }
+  },
+  {
+   "id": 81,
+   "i": 54,
+   "j": 59,
+   "giro": 0,
+   "ri": 0,
+   "rj": 0,
+   "pz": 8,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 330",
+    "doble": null
+   }
+  },
+  {
+   "id": 82,
+   "i": 55,
+   "j": 60,
+   "giro": 0,
+   "ri": 0,
+   "rj": 0,
+   "pz": 12,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 330",
+    "doble": null
+   }
+  },
+  {
+   "id": 83,
+   "i": 56,
+   "j": 61,
+   "giro": 0,
+   "ri": 0,
+   "rj": 0,
+   "pz": 16,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 330",
+    "doble": null
+   }
+  },
+  {
+   "id": 84,
+   "i": 57,
+   "j": 62,
+   "giro": 0,
+   "ri": 0,
+   "rj": 0,
+   "pz": 20,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 330",
+    "doble": null
+   }
+  },
+  {
+   "id": 85,
+   "i": 53,
+   "j": 54,
+   "giro": 11.3099,
+   "ri": 1,
+   "rj": 0,
+   "pz": 40,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 120",
+    "doble": null
+   }
+  },
+  {
+   "id": 86,
+   "i": 54,
+   "j": 55,
+   "giro": 11.3099,
+   "ri": 0,
+   "rj": 0,
+   "pz": 40,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 120",
+    "doble": null
+   }
+  },
+  {
+   "id": 87,
+   "i": 55,
+   "j": 56,
+   "giro": 11.3099,
+   "ri": 0,
+   "rj": 0,
+   "pz": 40,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 120",
+    "doble": null
+   }
+  },
+  {
+   "id": 88,
+   "i": 56,
+   "j": 57,
+   "giro": 11.3099,
+   "ri": 0,
+   "rj": 1,
+   "pz": 40,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 120",
+    "doble": null
+   }
+  },
+  {
+   "id": 89,
+   "i": 58,
+   "j": 63,
+   "giro": 0,
+   "ri": 0,
+   "rj": 0,
+   "pz": 4,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 330",
+    "doble": null
+   }
+  },
+  {
+   "id": 90,
+   "i": 59,
+   "j": 64,
+   "giro": 0,
+   "ri": 0,
+   "rj": 0,
+   "pz": 8,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 330",
+    "doble": null
+   }
+  },
+  {
+   "id": 91,
+   "i": 60,
+   "j": 65,
+   "giro": 0,
+   "ri": 0,
+   "rj": 0,
+   "pz": 12,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 330",
+    "doble": null
+   }
+  },
+  {
+   "id": 92,
+   "i": 61,
+   "j": 66,
+   "giro": 0,
+   "ri": 0,
+   "rj": 0,
+   "pz": 16,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 330",
+    "doble": null
+   }
+  },
+  {
+   "id": 93,
+   "i": 62,
+   "j": 67,
+   "giro": 0,
+   "ri": 0,
+   "rj": 0,
+   "pz": 20,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 330",
+    "doble": null
+   }
+  },
+  {
+   "id": 94,
+   "i": 58,
+   "j": 59,
+   "giro": 11.3099,
+   "ri": 1,
+   "rj": 0,
+   "pz": 41,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 120",
+    "doble": null
+   }
+  },
+  {
+   "id": 95,
+   "i": 59,
+   "j": 60,
+   "giro": 11.3099,
+   "ri": 0,
+   "rj": 0,
+   "pz": 41,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 120",
+    "doble": null
+   }
+  },
+  {
+   "id": 96,
+   "i": 60,
+   "j": 61,
+   "giro": 11.3099,
+   "ri": 0,
+   "rj": 0,
+   "pz": 41,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 120",
+    "doble": null
+   }
+  },
+  {
+   "id": 97,
+   "i": 61,
+   "j": 62,
+   "giro": 11.3099,
+   "ri": 0,
+   "rj": 1,
+   "pz": 41,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 120",
+    "doble": null
+   }
+  },
+  {
+   "id": 98,
+   "i": 63,
+   "j": 5,
+   "giro": 0,
+   "ri": 0,
+   "rj": 0,
+   "pz": 4,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 330",
+    "doble": null
+   }
+  },
+  {
+   "id": 99,
+   "i": 64,
+   "j": 10,
+   "giro": 0,
+   "ri": 0,
+   "rj": 0,
+   "pz": 8,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 330",
+    "doble": null
+   }
+  },
+  {
+   "id": 100,
+   "i": 65,
+   "j": 15,
+   "giro": 0,
+   "ri": 0,
+   "rj": 0,
+   "pz": 12,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 330",
+    "doble": null
+   }
+  },
+  {
+   "id": 101,
+   "i": 66,
+   "j": 20,
+   "giro": 0,
+   "ri": 0,
+   "rj": 0,
+   "pz": 16,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 330",
+    "doble": null
+   }
+  },
+  {
+   "id": 102,
+   "i": 67,
+   "j": 25,
+   "giro": 0,
+   "ri": 0,
+   "rj": 0,
+   "pz": 20,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 330",
+    "doble": null
+   }
+  },
+  {
+   "id": 103,
+   "i": 63,
+   "j": 64,
+   "giro": 11.3099,
+   "ri": 1,
+   "rj": 0,
+   "pz": 42,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 120",
+    "doble": null
+   }
+  },
+  {
+   "id": 104,
+   "i": 64,
+   "j": 65,
+   "giro": 11.3099,
+   "ri": 0,
+   "rj": 0,
+   "pz": 42,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 120",
+    "doble": null
+   }
+  },
+  {
+   "id": 105,
+   "i": 65,
+   "j": 66,
+   "giro": 11.3099,
+   "ri": 0,
+   "rj": 0,
+   "pz": 42,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 120",
+    "doble": null
+   }
+  },
+  {
+   "id": 106,
+   "i": 66,
+   "j": 67,
+   "giro": 11.3099,
+   "ri": 0,
+   "rj": 1,
+   "pz": 42,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "IPE",
+    "perfil": "IPE 120",
+    "doble": null
+   }
+  },
+  {
+   "id": 107,
+   "i": 2,
+   "j": 10,
+   "giro": 0,
+   "ri": 1,
+   "rj": 1,
+   "pz": 43,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "RED",
+    "d": 20
+   }
+  },
+  {
+   "id": 108,
+   "i": 7,
+   "j": 5,
+   "giro": 0,
+   "ri": 1,
+   "rj": 1,
+   "pz": 44,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "RED",
+    "d": 20
+   }
+  },
+  {
+   "id": 109,
+   "i": 1,
+   "j": 7,
+   "giro": 0,
+   "ri": 1,
+   "rj": 1,
+   "pz": 45,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "RED",
+    "d": 20
+   }
+  },
+  {
+   "id": 110,
+   "i": 6,
+   "j": 2,
+   "giro": 0,
+   "ri": 1,
+   "rj": 1,
+   "pz": 46,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "RED",
+    "d": 20
+   }
+  },
+  {
+   "id": 111,
+   "i": 4,
+   "j": 10,
+   "giro": 0,
+   "ri": 1,
+   "rj": 1,
+   "pz": 47,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "RED",
+    "d": 20
+   }
+  },
+  {
+   "id": 112,
+   "i": 9,
+   "j": 5,
+   "giro": 0,
+   "ri": 1,
+   "rj": 1,
+   "pz": 48,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "RED",
+    "d": 20
+   }
+  },
+  {
+   "id": 113,
+   "i": 3,
+   "j": 9,
+   "giro": 0,
+   "ri": 1,
+   "rj": 1,
+   "pz": 49,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "RED",
+    "d": 20
+   }
+  },
+  {
+   "id": 114,
+   "i": 8,
+   "j": 4,
+   "giro": 0,
+   "ri": 1,
+   "rj": 1,
+   "pz": 50,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "RED",
+    "d": 20
+   }
+  },
+  {
+   "id": 115,
+   "i": 17,
+   "j": 25,
+   "giro": 0,
+   "ri": 1,
+   "rj": 1,
+   "pz": 51,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "RED",
+    "d": 20
+   }
+  },
+  {
+   "id": 116,
+   "i": 22,
+   "j": 20,
+   "giro": 0,
+   "ri": 1,
+   "rj": 1,
+   "pz": 52,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "RED",
+    "d": 20
+   }
+  },
+  {
+   "id": 117,
+   "i": 16,
+   "j": 22,
+   "giro": 0,
+   "ri": 1,
+   "rj": 1,
+   "pz": 53,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "RED",
+    "d": 20
+   }
+  },
+  {
+   "id": 118,
+   "i": 21,
+   "j": 17,
+   "giro": 0,
+   "ri": 1,
+   "rj": 1,
+   "pz": 54,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "RED",
+    "d": 20
+   }
+  },
+  {
+   "id": 119,
+   "i": 19,
+   "j": 25,
+   "giro": 0,
+   "ri": 1,
+   "rj": 1,
+   "pz": 55,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "RED",
+    "d": 20
+   }
+  },
+  {
+   "id": 120,
+   "i": 24,
+   "j": 20,
+   "giro": 0,
+   "ri": 1,
+   "rj": 1,
+   "pz": 56,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "RED",
+    "d": 20
+   }
+  },
+  {
+   "id": 121,
+   "i": 18,
+   "j": 24,
+   "giro": 0,
+   "ri": 1,
+   "rj": 1,
+   "pz": 57,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "RED",
+    "d": 20
+   }
+  },
+  {
+   "id": 122,
+   "i": 23,
+   "j": 19,
+   "giro": 0,
+   "ri": 1,
+   "rj": 1,
+   "pz": 58,
+   "sec": {
+    "mat": "acero",
+    "grado": "S275",
+    "tipo": "RED",
+    "d": 20
+   }
+  }
+ ],
+ "hip": [
+  {
+   "id": 1,
+   "nombre": "Peso propio",
+   "tipo": "perm",
+   "pp": 1
+  },
+  {
+   "id": 2,
+   "nombre": "Cubierta de panel",
+   "tipo": "perm",
+   "pp": 0
+  },
+  {
+   "id": 3,
+   "nombre": "Conservación de cubierta",
+   "tipo": "usoG",
+   "pp": 0
+  },
+  {
+   "id": 4,
+   "nombre": "Nieve",
+   "tipo": "nieve",
+   "pp": 0
+  },
+  {
+   "id": 5,
+   "nombre": "Viento +X",
+   "tipo": "viento",
+   "pp": 0
+  },
+  {
+   "id": 6,
+   "nombre": "Viento −X",
+   "tipo": "viento",
+   "pp": 0
+  },
+  {
+   "id": 7,
+   "nombre": "Viento +Y",
+   "tipo": "viento",
+   "pp": 0
+  }
+ ],
+ "planos": [
+  {
+   "id": 1,
+   "nombre": "Faldón izquierdo",
+   "cont": [
+    2,
+    5,
+    25,
+    22
+   ]
+  },
+  {
+   "id": 2,
+   "nombre": "Faldón derecho",
+   "cont": [
+    5,
+    4,
+    24,
+    25
+   ]
+  },
+  {
+   "id": 3,
+   "nombre": "Fachada X=0",
+   "cont": [
+    21,
+    1,
+    2,
+    22
+   ]
+  },
+  {
+   "id": 4,
+   "nombre": "Fachada X=15",
+   "cont": [
+    3,
+    23,
+    24,
+    4
+   ]
+  },
+  {
+   "id": 5,
+   "nombre": "Hastial Y=0",
+   "cont": [
+    1,
+    3,
+    4,
+    5,
+    2
+   ]
+  },
+  {
+   "id": 6,
+   "nombre": "Hastial Y=20",
+   "cont": [
+    23,
+    21,
+    22,
+    25,
+    24
+   ]
+  }
+ ],
+ "cargas": [
+  {
+   "id": 1,
+   "hip": 2,
+   "t": "sup",
+   "plano": 1,
+   "q": 0.15,
+   "dir": {
+    "t": "Z-"
+   },
+   "ref": "real"
+  },
+  {
+   "id": 2,
+   "hip": 3,
+   "t": "sup",
+   "plano": 1,
+   "q": 0.4,
+   "dir": {
+    "t": "Z-"
+   },
+   "ref": "planta"
+  },
+  {
+   "id": 3,
+   "hip": 4,
+   "t": "sup",
+   "plano": 1,
+   "q": 0.5,
+   "dir": {
+    "t": "Z-"
+   },
+   "ref": "planta"
+  },
+  {
+   "id": 4,
+   "hip": 2,
+   "t": "sup",
+   "plano": 2,
+   "q": 0.15,
+   "dir": {
+    "t": "Z-"
+   },
+   "ref": "real"
+  },
+  {
+   "id": 5,
+   "hip": 3,
+   "t": "sup",
+   "plano": 2,
+   "q": 0.4,
+   "dir": {
+    "t": "Z-"
+   },
+   "ref": "planta"
+  },
+  {
+   "id": 6,
+   "hip": 4,
+   "t": "sup",
+   "plano": 2,
+   "q": 0.5,
+   "dir": {
+    "t": "Z-"
+   },
+   "ref": "planta"
+  },
+  {
+   "id": 7,
+   "hip": 5,
+   "t": "sup",
+   "plano": 3,
+   "q": 0.75,
+   "dir": {
+    "t": "n"
+   },
+   "ref": "real"
+  },
+  {
+   "id": 8,
+   "hip": 5,
+   "t": "sup",
+   "plano": 4,
+   "q": -0.45,
+   "dir": {
+    "t": "n"
+   },
+   "ref": "real"
+  },
+  {
+   "id": 9,
+   "hip": 5,
+   "t": "sup",
+   "plano": 1,
+   "q": -0.65,
+   "dir": {
+    "t": "n"
+   },
+   "ref": "real"
+  },
+  {
+   "id": 10,
+   "hip": 5,
+   "t": "sup",
+   "plano": 2,
+   "q": -0.4,
+   "dir": {
+    "t": "n"
+   },
+   "ref": "real"
+  },
+  {
+   "id": 11,
+   "hip": 6,
+   "t": "sup",
+   "plano": 4,
+   "q": 0.75,
+   "dir": {
+    "t": "n"
+   },
+   "ref": "real"
+  },
+  {
+   "id": 12,
+   "hip": 6,
+   "t": "sup",
+   "plano": 3,
+   "q": -0.45,
+   "dir": {
+    "t": "n"
+   },
+   "ref": "real"
+  },
+  {
+   "id": 13,
+   "hip": 6,
+   "t": "sup",
+   "plano": 2,
+   "q": -0.65,
+   "dir": {
+    "t": "n"
+   },
+   "ref": "real"
+  },
+  {
+   "id": 14,
+   "hip": 6,
+   "t": "sup",
+   "plano": 1,
+   "q": -0.4,
+   "dir": {
+    "t": "n"
+   },
+   "ref": "real"
+  },
+  {
+   "id": 15,
+   "hip": 7,
+   "t": "sup",
+   "plano": 5,
+   "q": 0.75,
+   "dir": {
+    "t": "n"
+   },
+   "ref": "real"
+  },
+  {
+   "id": 16,
+   "hip": 7,
+   "t": "sup",
+   "plano": 6,
+   "q": -0.45,
+   "dir": {
+    "t": "n"
+   },
+   "ref": "real"
+  },
+  {
+   "id": 17,
+   "hip": 7,
+   "t": "sup",
+   "plano": 1,
+   "q": -0.5,
+   "dir": {
+    "t": "n"
+   },
+   "ref": "real"
+  },
+  {
+   "id": 18,
+   "hip": 7,
+   "t": "sup",
+   "plano": 2,
+   "q": -0.5,
+   "dir": {
+    "t": "n"
+   },
+   "ref": "real"
+  }
+ ],
+ "coef": {
+  "gd": 1.35,
+  "gf": 0.8,
+  "q": 1.5
+ },
+ "sn": 68,
+ "sb": 123
+}

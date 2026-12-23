@@ -1,0 +1,35 @@
+/* Pruebas del generador de naves (las ejecuta pruebas.html) */
+'use strict';
+function pruebasNave({ ok, cerca }) {
+  const base = { luces: [15], alturas: [5, 5], cub: 'v2', h: 1.5, h0: 0.8, paso: 1.5, porticos: 5, sep: 5, intereje: 1.5, correas: true, cruces: true, planos: true, apoyo: 'empotrado', origen: [0, 0, 0] };
+  const hace = x => { const m = new Modelo(), P = { ...base, ...x }, r = m.cambiar(() => construirNave(m, P, SECS_NAVE())); return { m, P, r }; }, area = (m, t) => m.planos.filter(p => p.nombre.startsWith(t)).reduce((s, p) => s + m.geometriaPlano(p).area, 0);
+  for (const cub in CUBIERTAS_NAVE) for (const n of [1, 2, 3]) for (const x of [{}, { porticos: 2, correas: false }, { porticos: 1 }, { cruces: false, origen: [3, -2, 1] }]) {
+    const t = `${cub}, ${n} vanos, ${JSON.stringify(x)}`; let q; try { q = hace({ cub, luces: Array(n).fill(12), alturas: Array(n + 1).fill(5), ...x }); } catch (e) { ok(false, `${t}: ${e.message}`); continue; }
+    const { m, P, r } = q, av = [...m.comprobar(), ...m.comprobarCargas()]; ok(!av.length, `${t}: ${av.slice(0, 3).map(a => a.texto).join(' ')}`);
+    ok(m.nudos.filter(k => k.ap.some(Boolean)).length === (n + 1) * P.porticos, `${t}: apoyos`); ok(m.piezas().filter(p => m.nudo(p.i).ap.some(Boolean) && !esTirante(p.sec)).length === (n + 1) * P.porticos, `${t}: un pilar por apoyo`); cerca(Math.max(...m.nudos.map(k => k.z)) - P.origen[2], r.alto, 1e-6, `${t}: altura`);
+    if (P.porticos > 1) { const L = 5 * (P.porticos - 1); cerca(area(m, 'Fachada'), 2 * L * (5 + (['c:pratt', 'c:howe', 'c:cruz', 'c:vierendeel'].includes(cub) ? 1.5 : cub === 'c:trapecio' ? 0.8 : cub === 'v1t' || cub === 'v1' ? 0.75 : cub === 'c:un_agua' ? 0.75 : 0)), 1e-6, `${t}: área de fachadas`); ok(m.planos.every(p => { const N = m.geometriaPlano(p).n; return p.nombre.startsWith('Escalón') ? (cub === 'c:un_agua' || cub === 'v1') && N[0] > 0.99 : /^(Faldón|Cubierta)/.test(p.nombre) ? N[2] > 0 : p.nombre.includes('izquierda') ? N[0] < -0.99 : p.nombre.includes('derecha') ? N[0] > 0.99 : p.nombre.includes('delantero') ? N[1] < -0.99 : N[1] > 0.99; }), `${t}: normales hacia fuera`); }
+    else ok(!m.planos.length && !m.piezas().some(p => Math.abs(m.pos(p.i)[1] - m.pos(p.j)[1]) > TOL), `${t}: un solo pórtico, plano`);
+  }
+  { // nave como la del ejemplo
+    const { m } = hace({}), z = m.piezas(), nom = s => z.filter(p => nombreSeccion(p.sec) === nombreSeccion(s)).length, S = SECS_NAVE(); ok(nom(S.pil) === 10 && nom(S.din) === 10, 'pilares y dinteles'); ok(nom(S.ata) === 3 && nom(S.cor) === 8, `atados y correas: ${nom(S.ata)} y ${nom(S.cor)}`); ok(nom(S.tir) === 2 * (2 * 2 + 2 * 2 * 2), 'tirantes: ' + nom(S.tir)); cerca(area(m, 'Faldón'), 2 * 20 * Math.hypot(7.5, 1.5), 1e-9, 'área de cubierta'); cerca(area(m, 'Hastial'), 2 * (75 + 11.25), 1e-9, 'área de hastiales');
+    const c = z.find(p => nombreSeccion(p.sec) === nombreSeccion(S.cor)), e = ejesLocales(m.pos(c.i), m.pos(c.j), c.giro); ok(c.ri && c.rj && c.bs.length === 4 && Math.abs(e.z[0]) > 0.19 && e.z[2] > 0.97, 'correas continuas y perpendiculares al faldón');
+    m.cambiar(() => aplicarViento(m, VIENTO_INICIAL(), true)); m.cambiar(() => aplicarNieve(m, { ...NIEVE_INICIAL(), alt: 300 }, true)); ok(m.hip.filter(h => h.tipo === 'viento').length === 8 && m.hip.filter(h => h.tipo === 'nieve').length === 3, 'viento y nieve sobre los planos generados'); ok(datosViento(m, VIENTO_INICIAL()).pl.map(q => q.auto).join() === 'dos_aguas,dos_aguas,fachada,fachada,fachada,fachada', 'planos reconocidos');
+  }
+  { const { m } = hace({ luces: [10, 20], alturas: [5, 5, 7], cub: 'v2t', h: 2 }), z = x => Math.max(...m.nudos.filter(n => Math.abs(n.x - x) < 1e-6 && !n.y).map(n => n.z)); cerca(z(0), 5, 1e-9, 'alero izquierdo'); cerca(z(30), 7, 1e-9, 'alero derecho'); cerca(z(15), 8, 1e-9, 'cumbrera'); cerca(z(10), 7, 1e-6, 'pilar interior hasta la viga'); }
+  { const { m } = hace({ luces: [10, 15], alturas: [4, 6, 5] }); ok(!m.comprobar().length, 'luces y alturas distintas'); cerca(Math.max(...m.nudos.map(n => n.z)), 7, 1e-9, 'cumbrera sobre la media de los pilares'); }
+  { // diente de sierra
+    const { m } = hace({ cub: 'v1', luces: [10, 10, 10], alturas: [5, 5, 5, 5], h: 2 }), es = m.planos.filter(p => p.nombre.startsWith('Escalón')); ok(es.length === 2 && es.every(p => Math.abs(m.geometriaPlano(p).area - 40) < 1e-9 && m.geometriaPlano(p).n[0] > 0.99), 'diente de sierra: paredes verticales de 2 m mirando a +X');
+    ok(datosViento(m, VIENTO_INICIAL()).pl.slice(0, 3).every(q => q.auto === 'un_agua'), 'diente de sierra: faldones a un agua'); ok(!m.nudoEn([10, 0, 5.5]) && !!m.nudoEn([10, 0, 5]) && !!m.nudoEn([10, 0, 7]), 'el pilar común llega a lo alto');
+  }
+  // vanos escalonados
+  for (const c1 of ['v2', 'v0', 'c:pratt', 'c:pratt2', 'c:warren', 'c:arco', 'c:trapecio', 'c:un_agua']) for (const c2 of ['v2', 'c:howe', 'c:fink', 'c:warrenM']) {
+    const t = `escalonada ${c1} y ${c2}`, v = (luz, hi, hd, cub) => ({ luz, hi, hd, cub, h: cub === 'v0' ? 0 : 1.2, h0: 0.6, paso: 1.5 }); let q; try { q = hace({ vanos: [v(9, 4, 4, c1), v(15, 8, 8, c2), v(9, 5, 4.5, c1)] }); } catch (e) { ok(false, `${t}: ${e.message}`); continue; }
+    const { m } = q, av = [...m.comprobar(), ...m.comprobarCargas()]; ok(!av.length, `${t}: ${av.slice(0, 3).map(a => a.texto).join(' ')}`); const pil = m.piezas().filter(p => m.nudo(p.i).ap.some(Boolean) && !esTirante(p.sec)); ok(pil.length === 20 && pil.every(p => nombreSeccion(p.sec) === 'HEB 200') && pil.filter(p => Math.abs(m.largo(p) - 8) < 1e-9).length === 10, `${t}: pilares comunes enteros hasta la cubierta alta`);
+    const es = m.planos.filter(p => p.nombre.startsWith('Escalón')); ok(es.length === 2 && m.geometriaPlano(es[0]).n[0] < -0.99 && m.geometriaPlano(es[1]).n[0] > 0.99, `${t}: planos de los escalones hacia fuera`);
+  }
+  { // laterales a un agua adosados a una nave central
+    const { m, r } = hace({ vanos: [{ luz: 6, hi: 4, hd: 5, cub: 'v0' }, { luz: 12, hi: 8, hd: 8, cub: 'v2', h: 1.5 }, { luz: 6, hi: 5, hd: 4, cub: 'v0' }] }); cerca(r.alto, 9.5, 1e-9, 'altura central'); cerca(area(m, 'Escalón'), 2 * 3 * 20, 1e-9, 'área de escalones'); cerca(area(m, 'Hastial'), 2 * (2 * 6 * 4.5 + 12 * 8 + 9), 1e-9, 'área de hastiales escalonados'); cerca(area(m, 'Faldón'), 20 * (2 * Math.hypot(6, 1) + 2 * Math.hypot(6, 1.5)), 1e-9, 'área de cubiertas escalonadas');
+    ok(!!m.nudoEn([6, 0, 5]) && !!m.nudoEn([6, 0, 8]), 'la cubierta baja se apoya a media altura'); m.cambiar(() => aplicarViento(m, VIENTO_INICIAL(), true)); ok(datosViento(m, VIENTO_INICIAL()).pl.slice(0, 4).map(q => q.auto).join() === 'un_agua,dos_aguas,dos_aguas,un_agua', 'laterales adosados: un agua; central: dos aguas'); ok(m.hip.filter(h => h.tipo === 'viento').length >= 4 && !m.comprobarCargas().length, 'viento sobre nave escalonada');
+  }
+  { let e = ''; try { const m = new Modelo(); construirNave(m, base, { ...SECS_NAVE(), tir: SECS_NAVE().ata }); } catch (x) { e = x.message; } ok(e.includes('tirante'), 'exige tirantes en las cruces'); }
+}

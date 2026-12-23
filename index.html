@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Estructuras 3D</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="css/estilo.css?v=202612230856">
+</head>
+<body>
+<header>
+  <input id="nombre" aria-label="Nombre de la estructura" maxlength="80">
+  <div class="grupo">
+    <button id="nuevo">Nueva</button><button id="abrir">Abrir…</button><button id="guardar" title="Ctrl+S">Guardar</button>
+  </div>
+  <input type="file" id="archivo" accept=".json,application/json" hidden>
+  <div class="grupo"><button id="deshacer" title="Ctrl+Z">Deshacer</button><button id="rehacer" title="Ctrl+Y">Rehacer</button></div>
+  <div class="grupo"><button id="bEntramado">Entramado…</button><button id="bNave" title="Nave con pórticos paralelos">Nave…</button><button id="bCercha" title="Catálogo de cerchas entre dos apoyos">Cercha…</button><button id="bCruz" title="Cruces de San Andrés con tirantes">Cruces…</button><button id="bReparto" title="Reparte barras perpendiculares a una principal">Reparto…</button><button id="bCopia" title="Copia todo lo contenido en un plano, desplazado o girado">Copiar plano…</button></div>
+  <span class="hueco"></span>
+  <div class="grupo" role="group" aria-label="Vista">
+    <button data-vista="3D">3D</button><button data-vista="planta" title="Plano XY desde arriba">Planta</button><button data-vista="alzado" title="Plano XZ">Alzado XZ</button><button data-vista="perfil" title="Plano YZ">Alzado YZ</button><button id="encuadrar" title="Tecla F">Encuadrar</button>
+  </div>
+  <span id="version" class="sv" style="margin-left:auto" title="Fecha y hora de la última actualización del programa">Versión 23/12/2026 08:56</span>
+</header>
+<main>
+  <section id="zona">
+    <canvas id="gl"></canvas><canvas id="capa" tabindex="0" aria-label="Vista de la estructura"></canvas>
+    <div id="herr" role="group" aria-label="Herramientas">
+      <button data-herr="sel" title="Tecla S">Seleccionar</button><button data-herr="nudo" title="Tecla N">Nudo</button><button data-herr="barra" title="Tecla B">Barra</button>
+    </div>
+    <div id="ver">
+      <label><input type="checkbox" data-op="solido">Sólido</label><label><input type="checkbox" data-op="rejilla">Rejilla</label><label><input type="checkbox" data-op="nudos">N.º nudos</label><label><input type="checkbox" data-op="barras">N.º barras</label><label><input type="checkbox" data-op="secciones">Secciones</label><label><input type="checkbox" data-op="ejes">Ejes locales</label>
+    </div>
+    <div id="cursor"></div>
+    <div id="pista" role="status"></div>
+  </section>
+  <aside>
+    <div class="seg" id="modo" role="group" aria-label="Fase"><button type="button" data-modo="geo">Geometría</button><button type="button" data-modo="cargas">Cargas</button><button type="button" data-modo="calc">Cálculo</button><button type="button" data-modo="cim">Cimentación</button></div>
+    <section id="pCal" hidden></section>
+    <section id="pCim" hidden></section>
+    <section id="pCar" hidden></section>
+    <section id="pSel"></section>
+    <section id="pSec">
+      <h2 id="titSec">Sección para barras nuevas</h2>
+      <p class="sv" id="notaSec" hidden></p>
+      <button id="tomar" type="button" aria-pressed="false">Tomar de una barra del dibujo</button>
+      <div class="seg" id="mats" role="group" aria-label="Material"></div>
+      <div id="camposSec"></div>
+      <button id="asignar" class="pri"></button>
+      <div id="vistaSec"></div>
+    </section>
+  </aside>
+</main>
+<form id="coord">
+  <label>Plano <select id="plano"><option value="XY">XY (planta)</option><option value="XZ">XZ</option><option value="YZ">YZ</option></select></label>
+  <label><span id="lcota">Z</span> = <input id="cota" inputmode="decimal" class="num" value="0"> m</label>
+  <label><input type="checkbox" id="ajuste" checked>Ajustar cada</label><label><input id="paso" inputmode="decimal" class="num" value="0,5" aria-label="Paso de ajuste en metros"> m</label>
+  <span class="sep"></span>
+  <label>X <input id="cx" inputmode="decimal" class="num" value="0"></label><label>Y <input id="cy" inputmode="decimal" class="num" value="0"></label><label>Z <input id="cz" inputmode="decimal" class="num" value="0"></label>
+  <label><input type="checkbox" id="rel"><span>Relativo a <span id="ref">último nudo</span></span></label>
+  <button id="anadir">Añadir nudo</button>
+</form>
+<section id="tablas">
+  <div id="pest" role="tablist">
+    <button role="tab" data-tab="nudos"></button><button role="tab" data-tab="barras"></button><button role="tab" data-tab="cargas"></button><button role="tab" data-tab="comb">Combinaciones</button><button role="tab" data-tab="res">Esfuerzos</button><button role="tab" data-tab="reac">Reacciones</button><button role="tab" data-tab="diag">Diagramas</button><button role="tab" data-tab="ace">Perfiles</button><button role="tab" data-tab="uni">Uniones</button><button role="tab" data-tab="cim">Cimentación</button><button role="tab" data-tab="pla">Placas</button><button role="tab" data-tab="comp"></button><button id="plegar">Ocultar tablas</button>
+  </div>
+  <div id="tabla" role="tabpanel"></div>
+</section>
+
+<div id="menu" role="menu" tabindex="-1" aria-label="Menú contextual" hidden></div>
+
+<dialog id="dEntramado"><form method="dialog">
+  <h2>Entramado espacial</h2>
+  <p>Separaciones en metros. Escribe varias separadas por espacios o abrevia repeticiones: <b>3×5</b> son tres vanos de 5 m (vale también 3x5).</p>
+  <label>Vanos en X <input id="eX" value="2×5"></label><label>Vanos en Y <input id="eY" value="4"></label><label>Alturas en Z <input id="eZ" value="3"></label>
+  <label>Origen X Y Z <input id="eO" value="0 0 0"></label>
+  <label>Apoyos en la base <select id="eA"><option value="empotrado">Empotrado</option><option value="articulado">Articulado</option><option value="libre">Sin apoyos</option></select></label>
+  <p>Pilares y vigas se crean con la sección para barras nuevas. Para un pórtico plano, deja vacíos los vanos en Y.</p>
+  <p class="err" role="alert"></p><div class="pie"><button value="no" type="button" data-cerrar>Cancelar</button><button value="si" class="pri">Crear entramado</button></div>
+</form></dialog>
+<dialog id="dCercha" aria-label="Catálogo de cerchas">
+  <h2>Elige el tipo de cercha</h2><div id="catCerchas"></div><div class="pie"><button type="button" data-cerrar>Cancelar</button></div>
+</dialog>
+<dialog id="dUnion" aria-label="Editor de la unión de un nudo"></dialog>
+<dialog id="dNieve" class="dCte" aria-label="Nieve según el CTE">
+  <h2>Nieve según el CTE DB SE-AE</h2><div id="nvaDatos"></div><div id="nvaRes"></div>
+  <div class="pie"><button type="button" data-nva="cerrar">Cancelar</button><button type="button" class="pri" data-nva="crear">Crear hipótesis de nieve</button></div>
+</dialog>
+<dialog id="dViento" class="dCte" aria-label="Viento según el CTE">
+  <h2>Viento según el CTE DB SE-AE</h2><div id="vtoDatos"></div><div id="vtoRes"></div>
+  <div class="pie"><button type="button" data-vto="cerrar">Cancelar</button><button type="button" class="pri" data-vto="crear">Crear hipótesis de viento</button></div>
+</dialog>
+<dialog id="dMover"><form method="dialog">
+  <h2>Mover o copiar la selección</h2>
+  <div class="seg"><label><input type="radio" name="mc" value="copiar" checked>Copiar</label><label><input type="radio" name="mc" value="mover">Mover</label></div>
+  <div class="tres"><label>ΔX (m) <input id="mX" inputmode="decimal" value="0"></label><label>ΔY (m) <input id="mY" inputmode="decimal" value="0"></label><label>ΔZ (m) <input id="mZ" inputmode="decimal" value="0"></label></div>
+  <div id="soloCopia"><label>Número de copias <input id="mN" inputmode="numeric" value="1"></label><label class="fila"><input type="checkbox" id="mU">Unir cada nudo con su copia mediante una barra nueva</label></div>
+  <p class="err" role="alert"></p><div class="pie"><button value="no" type="button" data-cerrar>Cancelar</button><button value="si" class="pri">Aplicar</button></div>
+</form></dialog>
+<script src="js/secciones.js?v=202612230856"></script><script src="js/modelo.js?v=202612230856"></script><script src="js/apoyos.js?v=202612230856"></script><script src="js/cargas.js?v=202612230856"></script><script src="js/viento.js?v=202612230856"></script><script src="js/nieve.js?v=202612230856"></script><script src="js/nudos.js?v=202612230856"></script><script src="js/calculo.js?v=202612230856"></script><script src="js/cimentacion.js?v=202612230856"></script><script src="js/placas.js?v=202612230856"></script><script src="js/acero.js?v=202612230856"></script><script src="js/cartelas.js?v=202612230856"></script><script src="js/uniones.js?v=202612230856"></script><script src="js/celosia.js?v=202612230856"></script><script src="js/anclajes.js?v=202612230856"></script><script src="js/viguetas.js?v=202612230856"></script><script src="js/cerchas.js?v=202612230856"></script><script src="js/nave.js?v=202612230856"></script><script src="js/visor.js?v=202612230856"></script><script src="js/app.js?v=202612230856"></script><script src="js/menu.js?v=202612230856"></script><script src="js/reparto.js?v=202612230856"></script><script src="js/copia.js?v=202612230856"></script><script src="js/panel-cercha.js?v=202612230856"></script><script src="js/panel-nave.js?v=202612230856"></script><script src="js/cruz.js?v=202612230856"></script><script src="js/panel-cargas.js?v=202612230856"></script><script src="js/panel-viento.js?v=202612230856"></script><script src="js/panel-nieve.js?v=202612230856"></script><script src="js/panel-calculo.js?v=202612230856"></script><script src="js/panel-cimentacion.js?v=202612230856"></script><script src="js/panel-placas.js?v=202612230856"></script><script src="js/panel-acero.js?v=202612230856"></script><script src="js/vista-union.js?v=202612230856"></script><script src="js/panel-cartelas.js?v=202612230856"></script><script src="js/panel-uniones.js?v=202612230856"></script><script src="js/panel-celosia.js?v=202612230856"></script><script src="js/panel-anclajes.js?v=202612230856"></script><script src="js/panel-viguetas.js?v=202612230856"></script>
+</body></html>

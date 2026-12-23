@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><title>Pruebas</title>
+<style>body{font:14px/1.5 system-ui;margin:24px}td,th{padding:2px 12px;text-align:right;border-bottom:1px solid #ddd}.mal{color:#b00020;font-weight:700}</style></head>
+<body><h1>Pruebas automáticas</h1><p id="res"></p><ul id="fallos"></ul>
+<h2>Propiedades calculadas frente a valores de catálogo</h2>
+<table id="t"><tr><th>Perfil</th><th>A (cm²)</th><th>catálogo</th><th>Iy (cm⁴)</th><th>catálogo</th><th>Iz (cm⁴)</th><th>catálogo</th><th>Desv. máx.</th></tr></table>
+<script src="js/secciones.js"></script><script src="js/modelo.js"></script><script src="js/apoyos.js"></script><script src="js/cargas.js"></script><script src="js/viento.js"></script><script src="js/nieve.js"></script><script src="js/nudos.js"></script><script src="js/calculo.js"></script><script src="js/cimentacion.js"></script><script src="js/placas.js"></script><script src="js/acero.js"></script><script src="js/cartelas.js"></script><script src="js/uniones.js"></script><script src="js/celosia.js"></script><script src="js/anclajes.js"></script><script src="js/viguetas.js"></script><script src="js/cerchas.js"></script><script src="js/nave.js"></script><script src="js/visor.js"></script><script src="js/vista-union.js"></script>
+<script src="js/pruebas-cargas.js"></script><script src="js/ejemplos.js"></script><script src="js/pruebas-viento.js"></script><script src="js/pruebas-nieve.js"></script><script src="js/pruebas-nave.js"></script><script src="js/pruebas-calculo.js"></script><script src="js/pruebas-nudos.js"></script><script src="js/pruebas-cimentacion.js"></script><script src="js/pruebas-placas.js"></script><script src="js/pruebas-acero.js"></script><script src="js/pruebas-uniones.js"></script><script src="js/pruebas-cartelas.js"></script><script src="js/pruebas-celosia.js"></script><script src="js/pruebas-obras.js"></script><script src="js/pruebas-anclajes.js"></script><script src="js/pruebas-viguetas.js"></script>
+<script>
+'use strict';
+/* Valores de catálogo: A, Iy, Iz (o solo los disponibles) */
+const REF = {
+ IPE:`80 7.64 80.1 8.49|100 10.3 171 15.9|120 13.2 318 27.7|140 16.4 541 44.9|160 20.1 869 68.3|180 23.9 1317 101|200 28.5 1943 142|220 33.4 2772 205|240 39.1 3892 284|270 45.9 5790 420|300 53.8 8356 604|330 62.6 11770 788|360 72.7 16270 1043|400 84.5 23130 1318|450 98.8 33740 1676|500 116 48200 2142|550 134 67120 2668|600 156 92080 3387`,
+ HEB:`100 26 450 167|120 34 864 318|140 43 1509 550|160 54.3 2492 889|180 65.3 3831 1363|200 78.1 5696 2003|220 91 8091 2843|240 106 11260 3923|260 118.4 14920 5135|280 131.4 19270 6595|300 149.1 25170 8563|320 161.3 30820 9239|340 170.9 36660 9690|360 180.6 43190 10140|400 197.8 57680 10820|450 218 79890 11720|500 238.6 107200 12620|550 254.1 136700 13080|600 270 171000 13530`,
+ UPE:`80 10.1 107 25.4|100 12.5 207 38.2|120 15.4 364 55.4|140 18.4 600 78.7|160 21.7 911 107|180 25.1 1350 144|200 29 1910 187|220 33.9 2680 246|240 38.5 3600 311|270 44.8 5250 401|300 56.6 7820 538|330 67.8 11010 682|360 77.9 14830 844|400 91.9 20980 1045`,
+ T:`30×4 2.26 1.72 0.87|35×4,5 2.97 3.1 1.57|40×5 3.77 5.28 2.58|50×6 5.66 12.1 6.06|60×7 7.94 23.8 12.2|70×8 10.6 44.5 22.1|80×9 13.6 73.7 37|100×11 20.9 179 88.3|120×13 29.6 366 178|140×15 39.9 660 330`,
+ L:`20×3 1.12|25×3 1.42|30×3 1.74|30×4 2.27|35×4 2.67|40×4 3.08 4.47|40×5 3.79 5.43|45×4,5 3.9 7.14|50×4 3.89 8.97|50×5 4.8 11|50×6 5.69 12.8|60×5 5.82 19.4|60×6 6.91 22.8|60×8 9.03 29.2|65×7 8.7 33.4|70×6 8.13 36.9|70×7 9.4 42.3|75×6 8.73 45.8|75×8 11.4 59.1|80×8 12.3 72.2|80×10 15.1 87.5|90×7 12.2 92.6|90×8 13.9 104|90×9 15.5 116|90×10 17.1 127|100×8 15.5 145|100×10 19.2 177|100×12 22.7 207|120×10 23.2 313|120×12 27.5 368|130×12 30 472|150×10 29.3 624|150×12 34.8 737|150×15 43 898|160×15 46.1 1099|180×16 55.4 1682|180×18 61.9 1866|200×16 61.8 2342|200×18 69.1 2600|200×20 76.3 2851|200×24 90.6 3331|30×20×3 1.43|40×20×4 2.26|45×30×4 2.87|50×30×5 3.78|60×30×5 4.28|60×40×5 4.79|60×40×6 5.68|65×50×5 5.54|70×50×6 6.89|75×50×6 7.19|75×50×8 9.41|80×40×6 6.89|80×40×8 9.01|80×60×7 9.38|100×50×6 8.71|100×50×8 11.4|100×65×7 11.2|100×65×8 12.7|100×75×8 13.5|100×75×10 16.6|120×80×8 15.5|120×80×10 19.1|120×80×12 22.7|150×75×10 21.7|150×90×10 23.2|150×90×12 27.5|150×100×10 24.2|150×100×12 28.7|200×100×10 29.2|200×100×12 34.8|200×150×12 40.8`
+};
+const fallos = []; let n = 0;
+const ok = (c, t) => { n++; if (!c) fallos.push(t); };
+const cerca = (a, b, tol, t) => ok(Math.abs(a - b) <= tol * Math.abs(b) + 1e-9, `${t}: ${a} ≠ ${b}`);
+const ac = (tipo, perfil, doble = null) => ({ mat: 'acero', grado: 'S275', tipo, perfil, doble });
+for (const fam in REF) {
+  const filas = REF[fam].split('|').map(f => f.split(' '));
+  ok(filas.length === Object.keys(PERFILES[fam]).length, `${fam}: faltan perfiles por contrastar`);
+  for (const [nom, ...v] of filas) {
+    const perfil = `${fam} ${nom}`; if (!PERFILES[fam][perfil]) { ok(false, 'No existe ' + perfil); continue; }
+    const p = propiedades(ac(fam, perfil)), c = [p.A / 100, p.Iy / 1e4, p.Iz / 1e4], r = v.map(Number);
+    const d = Math.max(...r.map((x, i) => Math.abs(c[i] / x - 1))), lim = fam === 'T' ? 0.03 : 0.01;
+    ok(d <= lim, `${perfil}: desviación ${(d * 100).toFixed(2)} %`);
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${perfil}</td>` + [0, 1, 2].map(i => `<td>${c[i].toFixed(2)}</td><td>${r[i] ?? '–'}</td>`).join('') + `<td class="${d > lim ? 'mal' : ''}">${(d * 100).toFixed(2)} %</td>`;
+    t.append(tr);
+  }
+}
+// Dobles: comparación con Steiner
+{
+  const u = propiedades(ac('UPE', 'UPE 200')), b = 80, cg = -u.y0; // distancia del alma al c.d.g.
+  for (const [disp, d] of [['espalda', s => cg + s / 2], ['cajon', s => b - cg + s / 2]]) for (const s of [0, 12]) {
+    const p = propiedades(ac('UPE', 'UPE 200', { disp, sep: s }));
+    cerca(p.A, 2 * u.A, 1e-9, '2UPE área'); cerca(p.Iy, 2 * u.Iy, 1e-9, '2UPE Iy'); cerca(p.Iz, 2 * (u.Iz + u.A * d(s) ** 2), 1e-9, '2UPE Iz ' + disp);
+  }
+  const i = propiedades(ac('IPE', 'IPE 300')), q = propiedades(ac('IPE', 'IPE 300', { disp: 'lado', sep: 10 }));
+  cerca(q.Iz, 2 * (i.Iz + i.A * 80 ** 2), 1e-9, '2IPE Iz'); cerca(q.b, 310, 1e-9, '2IPE ancho');
+  for (const fam in DOBLES) for (const disp in DOBLES[fam]) for (const perfil in PERFILES[fam]) for (const sep of [0, 10]) {
+    const a = propiedades(ac(fam, perfil)), d = propiedades(ac(fam, perfil, { disp, sep }));
+    cerca(d.A, 2 * a.A, 1e-9, `${fam} ${disp} área`); ok(d.Imin >= 2 * a.Imin * 0.999999, `${perfil} ${disp} Imin`);
+  }
+}
+// Tapas del dibujo 3D: los triángulos cubren exactamente el contorno
+for (const fam in PERFILES) for (const perfil in PERFILES[fam]) for (const disp of [null, ...Object.keys(DOBLES[fam])]) {
+  const s = ac(fam, perfil, disp && { disp, sep: 10 }); let a = 0;
+  for (const m of mallaSeccion(s)) for (let i = 0; i < m.tri.length; i += 3) { const [p, q, r] = [0, 1, 2].map(k => m.pts[m.tri[i + k]]); a += Math.abs((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])) / 2; }
+  cerca(a * 1e6, geometriaSeccion(s, 4).reduce((t, p) => t + integrales(p.ext).A - (p.hueco ? integrales(p.hueco).A : 0), 0), 1e-6, `${perfil} ${disp || ''} tapa`);
+}
+// Secciones simples
+{
+  const r = propiedades({ mat: 'hormigon', grado: 'HA-25', tipo: 'rect', b: 300, h: 500 }); cerca(r.Iy, 300 * 500 ** 3 / 12, 1e-9, 'rect Iy'); cerca(r.peso, 375, 1e-9, 'peso 30×50');
+  const c = propiedades({ mat: 'madera', grado: 'C24', tipo: 'circ', d: 200 }); cerca(c.Iy, Math.PI * 200 ** 4 / 64, 1e-9, 'circ Iy');
+  const t1 = propiedades({ mat: 'aluminio', grado: '6063-T6', tipo: 'tubo', h: 100, b: 50, t: 3 }); cerca(t1.A, 100 * 50 - 94 * 44, 1e-9, 'tubo A'); cerca(t1.Iy, (50 * 100 ** 3 - 44 * 94 ** 3) / 12, 1e-9, 'tubo Iy');
+  for (const k in TUBOS_ALU) for (const f of TUBOS_ALU[k]) for (const e of f.t) propiedades({ mat: 'aluminio', grado: '6063-T6', tipo: 'tubo', h: f.h, b: f.b, t: e });
+  let err = 0; for (const s of [{ mat: 'hormigon', grado: 'HA-25', tipo: 'rect', b: 0, h: 5 }, { mat: 'aluminio', grado: '6063-T6', tipo: 'tubo', h: 20, b: 20, t: 10 }, ac('IPE', 'IPE 999')]) try { propiedades(s); } catch { err++; }
+  ok(err === 3, 'secciones no válidas rechazadas');
+}
+// Reparto de barras
+{
+  const S = ac('IPE', 'IPE 200'), lanza = (f, t) => { let m = ''; try { f(); } catch (e) { m = e.message; } ok(m.includes(t), `error esperado «${t}»: ${m}`); };
+  const marco = P => { const m = new Modelo(); m.cambiar(() => { const N = P.map(p => m.crearNudo(p, [1, 1, 1, 1, 1, 1]).id); N.forEach((a, i) => m.crearBarra(a, N[(i + 1) % N.length], S)); }); return [m, m.barras.map(b => b.id)]; };
+  const sinAvisos = (m, t) => ok(m.comprobar().length === 0, `${t}: ${m.comprobar().map(a => a.texto).join(' ')}`);
+  { const [m, ids] = marco([[0, 0, 3], [6, 0, 3], [6, 4, 3], [0, 4, 3]]), r = m.reparto(ids, ids[0], false, 0, 0.6);
+    ok(r.sitios.length === 9 && r.existentes === 2 && r.sinApoyo === 0, `rectángulo: ${r.sitios.length}, ${r.existentes}`); cerca(r.sitios[0].largo, 4, 1e-9, 'rectángulo largo');
+    const s = m.cambiar(() => m.crearReparto(r, S, true, true)); ok(s.length === 9 && m.barras.length === 4 + 18 + 9, 'rectángulo creadas ' + m.barras.length); sinAvisos(m, 'rectángulo');
+    ok(s.every(i => { const b = m.barra(i); return b.giro === 0 && b.ri && b.rj && m.pos(b.i)[0] === m.pos(b.j)[0]; }), 'rectángulo: perpendiculares, articuladas y sin giro');
+    const r2 = m.reparto(m.barras.filter(b => !s.includes(b.id)).map(b => b.id), m.barras[0].id, false, 0, 0.6); ok(r2.L === 6 && r2.sitios.length === 0 && r2.existentes === 11, 'repetir no duplica; principal partida se reconstruye');
+    m.deshacer(); ok(m.barras.length === 4, 'reparto se deshace de una vez'); }
+  { const [m, ids] = marco([[0, 0, 3], [6, 0, 3], [6, 4, 3], [0, 4, 3]]), a = m.reparto(ids, ids[0], false, 0.5, 1), b = m.reparto(ids, ids[0], true, 0.25, 1);
+    ok(a.sitios.length === 6 && Math.abs(a.sobrante - 0.5) < 1e-9, 'inicio 0,5'); cerca(b.sitios[0].pts[0][0], 5.75, 1e-9, 'medir desde el otro extremo'); }
+  { const [m, ids] = marco([[0, 0, 0], [6, 0, 0], [3, 3, 0]]), r = m.reparto(ids, ids[0], false, 1, 1); ok(r.sitios.length === 5, 'triángulo'); [1, 2, 3, 2, 1].forEach((l, i) => cerca(r.sitios[i].largo, l, 1e-9, 'triángulo largo ' + i)); m.cambiar(() => m.crearReparto(r, S, false, true)); sinAvisos(m, 'triángulo'); }
+  { const [m, ids] = marco([[0, 0, 3], [0, 4, 5], [6, 4, 5], [6, 0, 3]]), r = m.reparto(ids, ids[0], false, 0, 1), s = m.cambiar(() => m.crearReparto(r, S, false, true)); sinAvisos(m, 'faldón');
+    const b = m.barra(s[0]), z = ejesLocales(m.pos(b.i), m.pos(b.j), b.giro).z; cerca(Math.abs(V.dot(z, V.norm([0, -2, 4]))), 1, 1e-6, 'correa perpendicular al faldón'); ok(z[2] > 0 && s.length === 4, 'correas hacia arriba ' + s.length); }
+  { const m = new Modelo(); m.cambiar(() => [0, 4, 9].forEach(y => m.crearBarra(m.crearNudo([0, y, 0], [1, 1, 1, 1, 1, 1]).id, m.crearNudo([5, y, 0], [1, 1, 1, 1, 1, 1]).id, S))); const ids = m.barras.map(b => b.id);
+    for (const p of ids) { const r = m.reparto(ids, p, false, 0, 1); ok(r.sitios.length === 6 && r.sitios.every(s => s.pts.length === 3 && Math.abs(s.largo - 9) < 1e-9), 'tres vigas paralelas, principal B' + p); }
+    const s = m.cambiar(() => m.crearReparto(m.reparto(ids, ids[1], false, 0, 1), S, true, true)); ok(s.length === 12 && s.filter(i => m.barra(i).ri).length === 6 && s.filter(i => m.barra(i).rj).length === 6, 'continuas sobre el apoyo intermedio'); sinAvisos(m, 'tres vigas'); }
+  { const [m, ids] = marco([[0, 0, 0], [6, 0, 0], [6, 4, 0], [0, 4, 1]]); lanza(() => m.reparto(ids, ids[0], false, 0, 1), 'mismo plano'); lanza(() => m.reparto(ids.slice(0, 2), ids[0], false, 0, 1), 'al menos tres'); }
+  { const m = new Modelo(); m.cambiar(() => { const N = [0, 1, 2, 3].map(x => m.crearNudo([x, 0, 0]).id); [0, 1, 2].forEach(i => m.crearBarra(N[i], N[i + 1], S)); }); lanza(() => m.reparto(m.barras.map(b => b.id), 1, false, 0, 1), 'alineadas'); }
+  { const [m, ids] = marco([[0, 0, 0], [6, 0, 0], [6, 0, 3], [0, 0, 3]]), s = m.cambiar(() => m.crearReparto(m.reparto(ids, ids[0], false, 1, 1), S, false, true)), b = m.barra(s[0]); cerca(Math.abs(ejesLocales(m.pos(b.i), m.pos(b.j), b.giro).z[1]), 1, 1e-6, 'montante con canto perpendicular a la fachada'); sinAvisos(m, 'fachada'); }
+}
+// Barras formadas por tramos
+{
+  const S = ac('IPE', 'IPE 200'), T = ac('HEB', 'HEB 200'), nueva = P => { const m = new Modelo(); m.cambiar(() => P.forEach((p, i) => { const n = m.crearNudo(p).id; if (i) m.crearBarra(m.nudoEn(P[i - 1]).id, n, S); })); return m; };
+  const z = (m, b) => ejesLocales(m.pos(b.i), m.pos(b.j), b.giro).z;
+  { const m = nueva([[0, 0, 0], [6, 0, 0]]); m.cambiar(() => { m.barras[0].ri = m.barras[0].rj = 1; }); m.cambiar(() => m.dividirPieza(1, 3)); const p = m.pieza(1);
+    ok(m.piezas().length === 1 && p.bs.length === 3 && m.largo(p) === 6, 'dividida sigue siendo una'); ok(p.ri && p.rj && m.barras.filter(b => b.ri).length === 1 && m.barras.filter(b => b.rj).length === 1, 'articulada solo en los extremos');
+    m.cambiar(() => m.dividirPieza(1, 2)); ok(m.pieza(1).bs.length === 4 && !!m.nudoEn([3, 0, 0]), 'mitad de la barra completa'); const t = m.texto(), k = new Modelo(); k.cargar(t); ok(k.piezas().length === 1 && k.texto() === t, 'se guarda y se abre');
+    m.cambiar(() => m.borrar(new Set([m.nudoEn([3, 0, 0]).id]), new Set())); ok(m.piezas().length === 1 && m.pieza(1).bs.length === 3 && m.largo(m.pieza(1)) === 6, 'borrar nudo intermedio no rompe la barra');
+    m.cambiar(() => m.copiar(new Set(), new Set(m.barras.map(b => b.id)), [0, 2, 0], 2, false, S)); ok(m.piezas().length === 3 && m.piezas().every(p => p.bs.length === 3), 'copia conserva piezas'); m.deshacer();
+    m.cambiar(() => { m.nudoEn([2, 0, 0]).z = 1; }); ok(m.piezas().length === 3, 'al quebrarse deja de ser una: ' + m.piezas().length);
+    m.deshacer(); m.cambiar(() => m.separar(m.barras.map(b => b.id))); ok(m.piezas().length === 3, 'separar'); m.cambiar(() => m.unirAlineadas(m.barras.map(b => b.id))); ok(m.piezas().length === 1, 'volver a unir'); }
+  for (const P of [[[0, 0, 0], [2, 0, 0], [5, 0, 0]], [[0, 0, 0], [0, 0, 3], [0, 0, 6]], [[0, 0, 0], [1, 2, 1], [3, 6, 3]]]) for (const g of [0, 30]) { // tramos dibujados en sentidos opuestos
+    const m = nueva(P); m.cambiar(() => { m.barras.forEach(b => { b.giro = g; }); const z0 = z(m, m.barras[1]); m.invertir(m.barras[1]); cerca(V.dot(z(m, m.barras[1]), z0), 1, 1e-9, 'invertir conserva z'); m.unirAlineadas([1, 2]); });
+    ok(m.piezas().length === 1 && m.barras[0].j === m.barras[1].i && m.barras[0].giro === m.barras[1].giro, 'une sentidos opuestos'); }
+  const falla = (m, t) => { let e = 0; try { m.cambiar(() => m.unirAlineadas(m.barras.map(b => b.id))); } catch { e = 1; } ok(e === 1 && m.piezas().length === 2, 'no une: ' + t); };
+  { const a = nueva([[0, 0, 0], [2, 0, 0], [2, 0, 3]]); falla(a, 'ángulo'); const b = nueva([[0, 0, 0], [2, 0, 0], [5, 0, 0]]); b.cambiar(() => { b.barras[0].rj = 1; }); falla(b, 'articulación'); const c = nueva([[0, 0, 0], [2, 0, 0], [5, 0, 0]]); c.cambiar(() => { c.barras[0].sec = T; }); falla(c, 'sección'); const d = nueva([[0, 0, 0], [2, 0, 0], [5, 0, 0]]); d.cambiar(() => { d.barras[0].giro = 90; }); falla(d, 'giro'); }
+  { const m = new Modelo(); m.cambiar(() => { const N = [[0, 0, 0], [6, 0, 0], [6, 4, 0], [0, 4, 0]].map(p => m.crearNudo(p).id); N.forEach((a, i) => m.crearBarra(a, N[(i + 1) % 4], S)); }); m.cambiar(() => m.crearReparto(m.reparto([1, 2, 3, 4], 1, false, 0, 1), S, true, true)); ok(m.piezas().length === 9 && m.largo(m.pieza(1)) === 6 && m.pieza(1).bs.length === 6, 'tras repartir, la principal es una sola'); }
+  { const m = new Modelo(); m.cargar('{"formato":"estructura3d","nudos":[{"id":1,"x":0,"y":0,"z":0},{"id":2,"x":3,"y":0,"z":0}],"barras":[{"id":5,"i":1,"j":2,"sec":' + JSON.stringify(S) + '}]}'); ok(m.piezas().length === 1 && m.barras[0].pz > 0, 'abre archivos anteriores'); }
+}
+// pruebas.html?solo=placas,nudos ejecuta solo esos bloques
+const _solo = new URLSearchParams(location.search).get('solo'), toca = k => !_solo || _solo.split(',').includes(k);
+if (toca('cargas')) pruebasCargas({ ok, cerca, ac });
+if (toca('viento')) pruebasViento({ ok, cerca, ac });
+if (toca('nieve')) pruebasNieve({ ok, cerca, ac });
+if (toca('nave')) pruebasNave({ ok, cerca, ac });
+if (toca('calculo')) pruebasCalculo({ ok, cerca, ac });
+if (toca('nudos')) pruebasNudos({ ok, cerca, ac });
+if (toca('cimentacion')) pruebasCimentacion({ ok, cerca });
+if (toca('placas')) pruebasPlacas({ ok, cerca });
+if (toca('acero')) pruebasAcero({ ok, cerca, ac });
+if (toca('uniones')) pruebasUniones({ ok, cerca, ac });
+if (toca('cartelas')) pruebasCartelas({ ok, cerca, ac });
+if (toca('celosia')) pruebasCelosia({ ok, cerca, ac });
+if (toca('obras')) pruebasObras({ ok });
+if (toca('anclajes')) pruebasAnclajes({ ok, cerca, ac });
+if (toca('viguetas')) pruebasViguetas({ ok, cerca, ac });
+// Apoyos orientados
+{
+  const S = ac('IPE', 'IPE 200'), U = (a, b, t) => ok(V.len(V.sub(a, b)) < 1e-6, `${t}: ${a.map(v => v.toFixed(4))} ≠ ${b.map(v => v.toFixed(4))}`), r2 = Math.SQRT1_2, X = APOYOS.deslizX.gdl, Z = [0, 0, 1];
+  const nuevo = P => { const m = new Modelo(); m.cambiar(() => { const o = m.crearNudo([0, 0, 0], X).id; P.forEach(p => m.crearBarra(o, m.crearNudo(p).id, S)); }); return m; }, pon = (m, t, b, x = {}) => m.cambiar(() => { m.nudo(1).ej = { ...m.ejeReferido(1, t, b), ...x }; }), N = m => normalApoyo(m.nudo(1).ej);
+  U(normalApoyo(null), Z, 'suelo'); U(normalApoyo({ t: 'ang', i: 90, a: 90, g: 0 }), [0, 1, 0], 'pared Y'); U(normalApoyo({ t: 'ang', i: 180, a: 0, g: 0 }), [0, 0, -1], 'techo'); U(ejesApoyo({ t: 'ang', i: 0, a: 0, g: 0 }).x, [1, 0, 0], 'ángulo 0 = ejes globales');
+  for (const e of [{ t: 'ang', i: 30, a: 200, g: 25 }, { t: 'ang', i: 180, a: 0, g: 40 }, { t: 'ang', i: 90, a: 270, g: -60 }, { t: 'ang', i: 0, a: 0, g: 45 }]) { const t = ejesApoyo(e), q = ejesApoyo(ejeDesde(t.x, t.z)); U(q.x, t.x, 'ida y vuelta x'); U(q.z, t.z, 'ida y vuelta z'); cerca(V.dot(V.cross(t.x, t.y), t.z), 1, 1e-9, 'ejes del apoyo a derechas'); }
+  { const m = nuevo([[3, 0, 0], [0, 0, 4]]); pon(m, 'barra', [1]); U(N(m), [1, 0, 0], 'perpendicular a la viga'); pon(m, 'barra', [2]); U(N(m), Z, 'perpendicular al pilar'); pon(m, 'bis', [1, 2]); U(N(m), [r2, 0, r2], 'bisectriz'); pon(m, 'bis', [1, 2], { v: 1 }); U(N(m), [-r2, 0, -r2], 'lado contrario'); pon(m, 'todas'); U(N(m), [r2, 0, r2], 'bisectriz de todas');
+    pon(m, 'bis', [1, 2]); m.cambiar(() => { m.nudo(2).z = 3; }); U(N(m), V.norm(V.add([r2, 0, r2], Z)), 'sigue a las barras al mover un nudo'); const t = m.texto(), k = new Modelo(); k.cargar(t); ok(k.texto() === t, 'se guarda y se abre');
+    const n = N(m); m.cambiar(() => m.dividirPieza(1, 2)); ok(m.nudo(1).ej.t === 'bis', 'se mantiene al partir la barra'); U(N(m), n, 'misma normal al partir'); m.cambiar(() => m.borrar(new Set(), new Set(m.barras.filter(b => b.pz === m.barra(1).pz).map(b => b.id)))); ok(m.nudo(1).ej.t === 'ang', 'si se borra la barra queda por ángulo'); U(N(m), n, 'y conserva la orientación');
+    m.cambiar(() => { m.nudo(1).ap = [0, 0, 0, 0, 0, 0]; }); ok(m.nudo(1).ej === null, 'sin apoyo no hay orientación'); }
+  { const m = new Modelo(); m.cambiar(() => m.crearBarra(m.crearNudo([-3, 0, 1]).id, m.crearNudo([0, 0, 0], X).id, S)); m.cambiar(() => { m.nudo(2).ej = m.ejeReferido(2, 'barra', [1]); }); U(N({ nudo: () => m.nudo(2) }), V.norm([-3, 0, 1]), 'nudo final de la barra'); m.cambiar(() => m.dividirPieza(1, 3)); ok(m.nudo(2).ej.t === 'barra', 'referencia tras partir por el otro extremo'); }
+  { const m = nuevo([[3, 0, 3]]); pon(m, 'para', [1]); U(N(m), [-r2, 0, r2], 'paralelo a la barra'); ok(nuevo([[3, 0, 0], [-3, 0, 0]]).ejeReferido(1, 'bis', [1, 2]) === null, 'barras opuestas no tienen bisectriz'); }
+  for (const [t, b] of [['barra', [1]], ['bis', [1, 2]], ['para', [1]], ['todas', []]]) for (const [e, g] of [[Z, 30], [Z, 90], [[1, 0, 0], 50], [V.norm([1, 2, 3]), 77], [null, 0]]) {
+    const m = nuevo([[3, 0, 1], [0, 2, 4]]); pon(m, t, b, { g: 20 }); const o = ejesApoyo(m.nudo(1).ej); m.cambiar(() => m.copiarT(new Set(), new Set([1, 2]), e ? TRANSF.girar([9, 9, 0], e, g) : TRANSF.desplazar([5, 5, 0]), 1, { unir: false, apoyos: true }));
+    const c = m.nudos.filter(n => n.ap.some(Boolean))[1], q = ejesApoyo(c.ej), f = v => e ? rotar(v, e, g) : v; ok(V.len(V.sub(q.x, f(o.x))) < 1e-5 && V.len(V.sub(q.z, f(o.z))) < 1e-5, `copia ${t} girada ${g}`); if (!e && t !== 'todas') ok(c.ej.t === t && c.ej.b.every(i => i > 2), `copia ${t} referida a sus barras`);
+  }
+  { const m = nuevo([[0, 0, 3]]); m.cambiar(() => m.copiarT(new Set(), new Set([1]), TRANSF.girar([5, 0, 0], Z, 45), 1, { unir: false, apoyos: true })); const c = m.nudos.filter(n => n.ap.some(Boolean))[1]; U(ejesApoyo(c.ej).x, [r2, r2, 0], 'carro girado 45° exacto'); ok(String(c.ap) === String(X), 'carro girado conserva su tipo'); }
+  { const m = new Modelo(); m.cargar('{"formato":"estructura3d","nudos":[{"id":1,"x":0,"y":0,"z":0,"ap":[1,1,1,0,0,0]}],"barras":[]}'); ok(m.nudo(1).ej === null, 'abre apoyos de archivos anteriores'); let e = 0; try { m.cargar('{"formato":"estructura3d","nudos":[{"id":1,"x":0,"y":0,"z":0,"ej":{"t":"bis","d":[[1,0,0]]}}],"barras":[]}'); } catch { e = 1; } ok(e, 'rechaza orientación dañada'); }
+}
+// Tirantes
+{
+  const S = ac('IPE', 'IPE 200'), R = { mat: 'acero', grado: 'S275', tipo: 'RED', d: 20 }, C = { mat: 'acero', grado: 'S275', tipo: 'PLE', h: 60, t: 6 }, lanza = (f, t) => { let m = ''; try { f(); } catch (e) { m = e.message; } ok(m.includes(t), `error esperado «${t}»: ${m}`); };
+  cerca(propiedades(R).A, Math.PI * 100, 1e-12, 'redondo área'); cerca(propiedades(R).Iy, Math.PI * 1e4 / 4, 1e-12, 'redondo inercia'); cerca(propiedades(C).A, 360, 1e-12, 'chapa área'); cerca(propiedades(C).Iy, 6 * 60 ** 3 / 12, 1e-12, 'chapa inercia'); cerca(propiedades(R).peso, 2.466, 1e-3, 'redondo peso'); ok(nombreSeccion(C) === 'Tirante chapa 60×6 mm', 'nombre'); lanza(() => validarSeccion({ ...R, d: 0 }), 'mayores que cero');
+  const m = new Modelo(); m.cambiar(() => m.entramado([0, 0, 0], [5], [4], [3], S, S, 'empotrado')); const idn = p => m.nudoEn(p).id, q = [[0, 0, 0], [5, 0, 3], [5, 0, 0], [0, 0, 3]].map(idn);
+  const e = m.esquinas(q).esquinas; ok(!!e && V.len(V.sub(m.pos(e[0]), m.pos(e[2]))) > 5.8 && V.len(V.sub(m.pos(e[1]), m.pos(e[3]))) > 5.8, 'esquinas en orden');
+  const c = m.cambiar(() => m.crearCruz(e, R)); ok(c.length === 2 && c.every(i => { const b = m.barra(i); return b.ri && b.rj && Math.abs(m.largo(b) - Math.hypot(5, 3)) < 1e-9; }), 'cruz de dos tirantes articulados'); ok(m.comprobar().length === 0 && m.nudos.length === 8, 'se cruzan sin nudo ni aviso'); ok(m.cambiar(() => m.crearCruz(e, R)).length === 0, 'cruz repetida no se duplica');
+  ok(!m.esquinas(q.slice(0, 3)).error && !m.esquinas(q.slice(0, 3)).esquinas && !!m.esquinas([...q.slice(0, 3), idn([0, 4, 3])]).error, 'recuadro incompleto o fuera de plano');
+  m.cambiar(() => m.conectar([2.5, 0, 1.5])); ok(m.barras.filter(b => esTirante(b.sec)).length === 2, 'un nudo sobre un tirante no lo parte'); m.deshacer(); m.cambiar(() => { m.barra(c[0]).ri = 0; }); ok(m.barra(c[0]).ri === 1, 'siempre articulado'); lanza(() => m.cambiar(() => m.dividirPieza(c[0], 2)), 'no se divide');
+  const k = new Modelo(); k.cargar(m.texto()); ok(k.texto() === m.texto(), 'tirantes: guardar y abrir'); m.cambiar(() => m.copiar(new Set(), new Set(c), [0, 4, 0], 1, false, S)); ok(m.barras.filter(b => esTirante(b.sec)).length === 4 && m.comprobar().length === 0, 'copiar cruz');
+  const v = new Modelo(); v.cambiar(() => { v.crearBarra(v.crearNudo([0, 0, 0]).id, v.crearNudo([4, 0, 0]).id, S); v.dividirPieza(1, 4); }); v.cambiar(() => v.asignar([1], R)); ok(v.barras.length === 1 && v.nudos.length === 2, 'al convertir en tirante se quitan los nudos intermedios'); v.deshacer(); v.cambiar(() => v.crearBarra(v.nudoEn([2, 0, 0]).id, v.crearNudo([2, 3, 0]).id, S)); lanza(() => v.cambiar(() => v.asignar([1], C)), 'puntos intermedios');
+  const sc = { inf: S, sup: S, mon: S, dia: R }, w = new Modelo(); w.cambiar(() => crearCercha(w, situarCercha('cruz', [0, 0, 3], [6, 0, 3], { h: 1, paso: 1, lado: 0 }), sc, true)); ok(w.nudos.length === 14 && w.barras.filter(b => esTirante(b.sec)).length === 12 && w.comprobar().length === 1, 'cercha en cruz con tirantes, sin nudo en el cruce');
+}
+// Cerchas
+{
+  const S = ac('IPE', 'IPE 200'), sc = { inf: S, sup: S, mon: S, dia: S }, op = { h: 1.5, h0: 0.6, paso: 1, lado: 0 };
+  // equilibrio de nudos articulados en el plano: esfuerzos (tracción +) con carga 1 hacia abajo en cada nudo superior; null si es inestable
+  const axiles = (nodos, barras, L) => {
+    const N = nodos.length * 2, m = barras.length, A = Array.from({ length: N }, () => Array(m + 4).fill(0)); if (N !== m + 3) return null;
+    barras.forEach(([i, j], k) => { const d = [(nodos[j][0] - nodos[i][0]) * L, nodos[j][1] - nodos[i][1]], l = Math.hypot(...d); for (const c of [0, 1]) { A[2 * i + c][k] = d[c] / l; A[2 * j + c][k] = -d[c] / l; } });
+    const iB = nodos.findIndex(p => p[0] === 1 && p[1] === 0); A[0][m] = 1; A[1][m + 1] = 1; A[2 * iB + 1][m + 2] = 1; nodos.forEach((p, i) => { if (p[1] > 0) A[2 * i + 1][m + 3] = 1; });
+    for (let c = 0; c < N; c++) { let p = c; for (let r = c; r < N; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r; if (Math.abs(A[p][c]) < 1e-9) return null; [A[c], A[p]] = [A[p], A[c]]; for (let r = 0; r < N; r++) if (r !== c) { const f = A[r][c] / A[c][c]; if (f) for (let k = c; k <= N; k++) A[r][k] -= f * A[c][k]; } }
+    return A.map((f, i) => f[N] / f[i]).slice(0, m);
+  };
+  for (const k in CERCHAS) for (const L of [8, 12.3]) {
+    const c = CERCHAS[k], r = situarCercha(k, [1, 2, 3], [1 + L, 2, 3], op), g = c.gen(r.n, op.h, op.h0), m = new Modelo(); m.cambiar(() => crearCercha(m, r, sc, !c.rigida));
+    const otros = m.comprobar().filter(a => !a.texto.includes('apoyo')); ok(!otros.length, `${k}: ${otros.map(a => a.texto).join(' ')}`); ok(m.barras.length === g.barras.length && m.nudos.length === g.nodos.length, `${k}: sin barras perdidas`);
+    ok(m.nudos.every(n => Math.abs(n.y - 2) < 1e-9 && n.z > 3 - 1e-9 && n.z < 4.5 + 1e-9), `${k}: en su plano y con su altura`); cerca(Math.max(...m.nudos.map(n => n.z)), 4.5, 1e-9, `${k}: altura`);
+    ok(m.piezas().some(p => Math.abs(m.largo(p) - L) < 1e-6), `${k}: cordón inferior continuo`);
+    if (['cruz', 'vierendeel'].includes(k)) continue;
+    const F = axiles(g.nodos, g.barras, L); ok(!!F, `${k}: isostática y estable`); if (!F) continue;
+    const de = t => F.filter((f, i) => g.barras[i][2] === t); ok(de('inf').every(f => f > -1e-9) && de('sup').every(f => f < 1e-9), `${k}: inferior traccionado, superior comprimido`);
+    if (['pratt', 'pratt2'].includes(k)) ok(de('dia').every(f => f > -1e-9) && de('dia').some(f => f > 0.1), `${k}: diagonales a tracción`); if (['howe', 'howe2', 'pendolon'].includes(k)) ok(de('dia').every(f => f < 1e-9) && de('dia').some(f => f < -0.1), `${k}: diagonales a compresión`);
+  }
+  ok(tramosCercha('pratt', 10, 1) === 10 && tramosCercha('pratt', 10, 0.95) === 10 && tramosCercha('pratt', 9, 1) % 2 === 0 && tramosCercha('warren', 9, 1) === 9 && tramosCercha('pratt2', 2, 5) === 4, 'número de tramos');
+  for (const [A, B, lado] of [[[0, 0, 0], [0, 0, 6], 0], [[0, 0, 0], [5, 3, 2], 0], [[0, 0, 3], [6, 0, 3], 90], [[0, 0, 3], [6, 0, 3], 180]]) { const r = situarCercha('pratt', A, B, { ...op, lado }), m = new Modelo(); m.cambiar(() => crearCercha(m, r, sc, true)); ok(!!m.nudoEn(A) && !!m.nudoEn(B) && !!m.planoDe(m.nudos.map(n => n.id)) && m.enPlano(m.planoDe(m.nudos.map(n => n.id))).nudos.size === m.nudos.length, 'cercha en cualquier posición'); ok(m.comprobar().length === 1, 'sin avisos en cualquier posición'); if (lado === 180) ok(Math.min(...m.nudos.map(n => n.z)) === 1.5, 'canto hacia abajo'); }
+  { const m = new Modelo(); m.cambiar(() => m.entramado([0, 0, 0], [8], [], [3], S, S, 'empotrado')); m.cambiar(() => crearCercha(m, situarCercha('howe2', [0, 0, 3], [8, 0, 3], op), sc, true)); ok(m.comprobar().length === 0 && m.piezas().filter(p => m.largo(p) === 8).length === 1, 'sobre una viga existente la aprovecha como cordón'); }
+}
+// Borrado de barras y de los nudos que solo servían para ellas
+{
+  const S = ac('IPE', 'IPE 200'), m = new Modelo(); m.cambiar(() => m.entramado([0, 0, 0], [5], [4, 4], [3], S, S, 'empotrado'));
+  const suelto = m.cambiar(() => m.crearNudo([20, 0, 0])).id, e = m.enPlano({ p: [0, 8, 0], n: [0, 1, 0] }); ok(e.barras.size === 3, 'plano a borrar');
+  const t = m.texto(); m.cambiar(() => m.borrar(new Set(), e.barras)); ok(!m.nudoEn([0, 8, 0]) && !m.nudoEn([5, 8, 0]) && !!m.nudoEn([0, 8, 3]), 'se van los nudos sin barras, aunque tengan apoyo; quedan los usados'); ok(!!m.nudo(suelto), 'los nudos sueltos de antes se respetan');
+  m.deshacer(); ok(m.texto() === t, 'deshacer recupera nudos y barras'); m.cambiar(() => m.borrar(new Set(m.nudos.map(n => n.id)), new Set(m.barras.map(b => b.id)))); ok(!m.nudos.length && !m.barras.length, 'borrar todo');
+  const r = new Modelo(); r.cambiar(() => { const N = [[0, 0, 0], [6, 0, 0], [6, 4, 0], [0, 4, 0]].map(p => r.crearNudo(p).id); N.forEach((a, i) => r.crearBarra(a, N[(i + 1) % 4], S)); }); const r0 = r.texto();
+  const ids = r.cambiar(() => r.crearReparto(r.reparto([1, 2, 3, 4], 1, false, 0, 1), S, true, true)); r.cambiar(() => r.borrar(new Set(), new Set(ids))); ok(r.nudos.length === 4 && r.barras.length === 4 && r.piezas().every(p => p.bs.length === 1) && r.barras.every(b => [1, 2, 3, 4].includes(b.id)), 'borrar el reparto deja el marco como estaba');
+  const d = new Modelo(); d.cambiar(() => { d.crearBarra(d.crearNudo([0, 0, 0]).id, d.crearNudo([4, 0, 0]).id, S); d.dividirPieza(1, 2); const n = d.nudoEn([2, 0, 0]); n.ap = [1, 1, 1, 0, 0, 0]; d.crearBarra(n.id, d.crearNudo([2, 3, 0]).id, S); }); d.cambiar(() => d.borrar(new Set(), new Set([d.barras[2].id]))); ok(d.nudos.length === 3 && d.barras.length === 2, 'un nudo intermedio con apoyo se conserva');
+}
+// Copia de planos
+{
+  const S = ac('IPE', 'IPE 200'), U = ac('UPE', 'UPE 160'), z = (m, b) => ejesLocales(m.pos(b.i), m.pos(b.j), b.giro), tot = m => `${m.nudos.length}/${m.piezas().length}`, op = { unir: false, apoyos: true };
+  const portico = sec => { const m = new Modelo(); m.cambiar(() => m.entramado([0, 0, 0], [5], [], [3], sec, sec, 'empotrado')); return m; }; // plano XZ en Y=0
+  const plano = (m, p, n) => m.enPlano({ p, n }), limpio = (m, t) => ok(m.comprobar().length === 0, `${t}: ${m.comprobar().map(a => a.texto).join(' ')}`);
+  { const m = portico(S), e = plano(m, [0, 0, 0], [0, 1, 0]); ok(e.nudos.size === 4 && e.barras.size === 3, 'contenido del plano');
+    m.cambiar(() => m.copiarT(e.nudos, e.barras, TRANSF.desplazar([0, 4, 0]), 2, { unir: true, sec: S, apoyos: true })); ok(tot(m) === '12/17', 'desplazada y unida ' + tot(m)); ok(m.nudos.filter(n => n.ap[5]).length === 6, 'apoyos copiados'); limpio(m, 'desplazada');
+    const t = m.texto(); m.cambiar(() => m.copiarT(e.nudos, e.barras, TRANSF.desplazar([0, 4, 0]), 2, op)); ok(m.texto() === t, 'repetir la copia no duplica'); }
+  { const m = portico(U), e = plano(m, [0, 0, 0], [0, 1, 0]), v = m.barras.find(b => Math.abs(z(m, b).x[2]) < 0.1), zv = z(m, v); // giro alrededor del pilar en X=0
+    const r = m.cambiar(() => m.copiarT(e.nudos, e.barras, TRANSF.girar([0, 0, 0], [0, 0, 1], 90), 3, op)); ok(tot(m) === '10/9', 'girada 90° tres veces: el pilar eje no se repite ' + tot(m)); ok(!!m.nudoEn([0, 5, 3]) && !!m.nudoEn([-5, 0, 3]) && !!m.nudoEn([0, -5, 3]), 'posiciones giradas');
+    ok(m.nudos.every(n => n.ej === null), 'empotramientos girados sin orientación propia'); const b = r.ids.map(i => m.barra(i)).find(b => m.pos(b.j)[1] === 5 && m.pos(b.i)[2] === 3); cerca(V.dot(z(m, b).z, rotar(zv.z, [0, 0, 1], 90)), 1, 1e-9, 'la sección gira con la viga');
+    const pil = m.barras.find(b => m.pos(b.i)[1] === 5 && m.pos(b.j)[1] === 5), p0 = m.barras.find(b => m.pos(b.i)[0] === 5 && m.pos(b.j)[0] === 5); cerca(V.dot(z(m, pil).z, rotar(z(m, p0).z, [0, 0, 1], 90)), 1, 1e-6, 'la sección gira con el pilar'); limpio(m, 'girada'); }
+  { const m = portico(S), e = plano(m, [0, 0, 0], [0, 1, 0]); m.cambiar(() => m.copiarT(e.nudos, e.barras, TRANSF.girar([0, 0, 0], [0, 0, 1], 45), 8, op)); ok(tot(m) === '18/17', 'vuelta completa sin repetir el original ' + tot(m)); limpio(m, 'vuelta completa'); }
+  { const m = portico(S), e = plano(m, [0, 0, 0], [0, 1, 0]), c = m.barras.find(b => m.pos(b.i)[2] === 3 && m.pos(b.j)[2] === 3), p = m.pos(c.i); m.cambiar(() => m.dividirPieza(c.id, 3)); const f = plano(m, [0, 0, 0], [0, 1, 0]);
+    m.cambiar(() => m.copiarT(f.nudos, f.barras, TRANSF.girar(p, [0, 1, 0], -37), 1, op)); ok(m.piezas().filter(q => q.bs.length === 3).length === 2, 'los tramos girados siguen siendo una barra'); }
+  { const m = portico(S), e = plano(m, [0, 0, 0], [0, 1, 0]); m.cambiar(() => m.copiarT(e.nudos, e.barras, TRANSF.girar([0, 0, 3], V.norm([1, 1, 1]), 23), 1, op)); // giro general: cada eje z local es el girado
+    const o = m.barras.slice(0, 3), n = m.barras.slice(3); ok(n.length === 3 && n.every((b, i) => V.dot(z(m, b).z, rotar(z(m, o[i]).z, V.norm([1, 1, 1]), 23)) > 1 - 1e-9 && Math.abs(m.largo(b) - m.largo(o[i])) < 1e-5), 'giro general conserva longitudes y orientación'); }
+  { const g = (a, e, d) => girarApoyo(a, q => rotar(q, e, d)), X = APOYOS.deslizX.gdl, Y = APOYOS.deslizY.gdl, Z = [0, 0, 1]; ok(String(g(X, Z, 90)) === String(Y), 'carro X girado 90° pasa a Y'); ok(g(X, Z, 45) === null, 'carro X a 45° es dudoso'); ok(String(g(APOYOS.articulado.gdl, [1, 0, 0], 33)) === '1,1,1,0,0,0' && String(g(APOYOS.deslizXY.gdl, Z, 33)) === '0,0,1,0,0,0', 'apoyos simétricos'); }
+  { const m = new Modelo(); m.cambiar(() => { const N = [[0, 0, 0], [6, 0, 0], [0, 3, 0], [2, 3, 0]].map(p => m.crearNudo(p).id); m.crearBarra(N[0], N[1], S); m.crearBarra(N[2], N[3], S); }); m.cambiar(() => m.copiar(new Set(), new Set([1]), [0, 3, 0], 1, false, S)); ok(m.barras.filter(b => m.pos(b.i)[1] === 3).length === 2 && !!m.barras.find(b => m.pos(b.i)[0] === 2 && m.pos(b.j)[0] === 6), 'solapada: solo crea la parte que falta'); }
+  { const m = portico(S); ok(m.planoDe([1, 2]) === null && Math.abs(m.planoDe(m.nudos.map(n => n.id)).n[1]) === 1, 'plano por nudos'); }
+}
+// Modelo
+{
+  const S = ac('IPE', 'IPE 200'), m = new Modelo();
+  m.cambiar(() => m.entramado([0, 0, 0], [5, 5], [4], [3, 3], S, S, 'empotrado'));
+  ok(m.nudos.length === 18, 'entramado nudos'); ok(m.barras.length === 12 + 8 + 6, 'entramado barras ' + m.barras.length); ok(m.comprobar().length === 0, 'entramado sin avisos');
+  const t0 = m.texto(); m.cambiar(() => m.dividir(m.barras[0], 4)); ok(m.barras.length === 29, 'dividir'); ok(m.comprobar().length === 0, 'dividir sin avisos');
+  const t1 = m.texto(); m.deshacer(); ok(m.texto() === t0, 'deshacer'); m.rehacer(); ok(m.texto() === t1, 'rehacer');
+  const k = new Modelo(); k.cargar(t1); ok(k.texto() === t1, 'guardar y abrir');
+  const x = new Modelo(); x.cambiar(() => { const N = [[0, 0, 0], [4, 0, 4], [4, 0, 0], [0, 0, 4]].map(p => x.crearNudo(p).id); x.crearBarra(N[0], N[1], S); x.crearBarra(N[2], N[3], S); });
+  const cr = x.comprobar().find(a => a.texto.includes('cruzan')); ok(!!cr, 'detecta cruce'); x.cambiar(cr.arreglo); ok(x.barras.length === 4 && !!x.nudoEn([2, 0, 2]), 'crea nudo en cruce');
+  ok(x.comprobar().length === 1 && x.comprobar()[0].texto.includes('apoyo'), 'detecta falta de apoyos');
+  const c = new Modelo(); c.cambiar(() => { const a = c.crearNudo([0, 0, 0]).id, b = c.crearNudo([0, 0, 3]).id; const q = c.crearBarra(a, b, S); c.copiar(new Set(), new Set([q.id]), [5, 0, 0], 2, false, S); });
+  ok(c.nudos.length === 6 && c.barras.length === 3, 'copiar'); ok(c.comprobar().some(a => a.texto.startsWith('Hay 3 partes')), 'partes independientes');
+  let e = 0; for (const s of ['{}', '{"formato":"estructura3d","nudos":[],"barras":[{"id":1,"i":1,"j":2}]}']) try { c.cargar(s); } catch { e++; } ok(e === 2 && c.nudos.length === 6, 'archivo dañado no altera el modelo');
+  for (const [a, b] of [[[0, 0, 0], [5, 0, 0]], [[0, 0, 0], [0, 0, 3]], [[0, 0, 3], [0, 0, 0]], [[1, 2, 3], [4, -2, 5]]]) for (const g of [0, 37]) {
+    const l = ejesLocales(a, b, g); cerca(V.dot(V.cross(l.x, l.y), l.z), 1, 1e-9, 'triedro directo');
+  }
+  ok(ejesLocales([0, 0, 0], [5, 0, 0]).z[2] === 1, 'viga con canto vertical');
+}
+res.textContent = `${n - fallos.length} de ${n} comprobaciones correctas.`; res.className = fallos.length ? 'mal' : '';
+for (const f of [...new Set(fallos)].slice(0, 60)) { const li = document.createElement('li'); li.textContent = f; document.getElementById('fallos').append(li); }
+</script></body></html>
