@@ -8,7 +8,7 @@ const textoLado = z => z.tipo === 'centrada' ? '' : [z.sx ? (z.sx > 0 ? '+X' : '
 function lanzarCimentacion() {
   cim.error = ''; cim.res = null;
   try {
-    if (!valido()) { cal.R = calcularEstructura(M, casosCalculo()); cal.viejo = false; cal.clave = claveEstructura(); cal.error = ''; cal.cache.clear(); }
+    if (!valido()) calculado(calcularEstructura(M, casosCalculo()));
     cim.res = calcularBases(M, cal.R); cim.clave = claveCimentacion(); cim.vale = true;
   } catch (e) { cim.error = e.message; }
   refrescar();

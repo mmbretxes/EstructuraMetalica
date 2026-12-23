@@ -1,6 +1,6 @@
 /* Cálculo: panel, dibujo de resultados y tablas */
 'use strict';
-const cal = { R: null, viejo: false, error: '', ver: 'env:ELU', mag: 'My', escala: 1, solo: false, cache: new Map() };
+const cal = { R: null, viejo: false, error: '', ver: 'env:ELU', vuelve: '', mag: 'My', escala: 1, solo: false, cache: new Map() };
 const MAGS = { def: ['Deformada', ''], N: ['Axil N', 'kN'], Vy: ['Cortante Vy', 'kN'], Vz: ['Cortante Vz', 'kN'], T: ['Torsor T', 'kN·m'], My: ['Flector My', 'kN·m'], Mz: ['Flector Mz', 'kN·m'], R: ['Reacciones', ''] }, IMAG = { N: 0, Vy: 1, Vz: 2, T: 3, My: 4, Mz: 5 };
 const ENVS = { 'ELU': 'Envolvente de resistencia (ELU)', 'ELS característica': 'Envolvente de servicio (ELS característica)' };
 
@@ -12,11 +12,16 @@ function casosCalculo() {
 const claveEstructura = () => { const d = { ...M.datos() }; delete d.cim; delete d.nombre; delete d.ace; delete d.uni; delete d.vistas; d.nudos = d.nudos.map(({ uni, cel, vig, ...n }) => n); d.barras = d.barras.map(({ ac, ani, anj, ...b }) => b); return JSON.stringify(d); };
 /* Lo que influye en la cimentación: todo menos los datos de la comprobación de perfiles y de las uniones */
 const claveCimentacion = () => { const d = { ...M.datos() }; delete d.ace; delete d.uni; delete d.vistas; d.nudos = d.nudos.map(({ uni, cel, vig, ...n }) => n); d.barras = d.barras.map(({ ac, ani, anj, ...b }) => b); return JSON.stringify(d); };
+/* Deja un cálculo recién hecho como el vigente. Lo que se estaba viendo se mantiene si sigue existiendo; la deformada pedida desde una envolvente vuelve a buscar su combinación */
+function calculado(R) {
+  cal.R = R; cal.viejo = false; cal.clave = claveEstructura(); cal.error = ''; cal.cache.clear(); const hay = v => R.casos.some(c => c.tipo === v.slice(4) || c.clave === v.slice(2));
+  if (!hay(cal.ver)) cal.ver = 'env:ELU'; if (cal.vuelve && !hay(cal.vuelve)) cal.vuelve = 'env:ELU'; if (cal.mag === 'def') verMag('def', true);
+}
 function lanzarCalculo() {
   cal.error = ''; cal.R = null; cal.va = true; cal.cache.clear(); const bt = $('#pCal [data-cal=calcular]'), av = $('#estCal'); if (bt) bt.disabled = true; if (av) av.textContent = 'Calculando…'; // desde el editor de uniones, el panel puede no estar
   setTimeout(() => {
     try {
-      cal.R = calcularEstructura(M, casosCalculo()); cal.viejo = false; cal.clave = claveEstructura(); if (!cal.R.casos.some(c => c.tipo === cal.ver.slice(4)) && !cal.R.casos.some(c => c.clave === cal.ver.slice(2))) cal.ver = 'env:ELU';
+      calculado(calcularEstructura(M, casosCalculo()));
     } catch (e) { cal.error = e.message; }
     cal.va = false; refrescar(); vis.refrescar();
   }, 30);
@@ -42,8 +47,16 @@ function maximosPiezas() {
   cal.R.P.E.forEach((e, i) => { const d = D[i], r = o.get(e.z.pz) || { max: Array(6).fill(-Infinity), min: Array(6).fill(Infinity) }; (d.S || d.max).forEach(f => f.forEach((v, j) => { r.max[j] = Math.max(r.max[j], v); })); (d.S || d.min).forEach(f => f.forEach((v, j) => { r.min[j] = Math.min(r.min[j], v); })); o.set(e.z.pz, r); });
   cal.cache.set(k, o); return o;
 }
-function despMax(c, ve = () => true) { let m = 0, n = null; for (const q of M.nudos) { if (!ve(q.id)) continue; const d = V.len([0, 1, 2].map(k => c.u[cal.R.P.dof(q.id, k)])); if (d > m) { m = d; n = q.id; } } return { m, n }; }
-function flechaMax(c) { const k = 'fl' + c.clave; if (cal.cache.has(k)) return cal.cache.get(k); let r = { f: 0, L: 1, pz: null, rel: Infinity }; for (const z of M.piezas()) { if (esTirante(z.sec)) continue; const f = flechaPieza(cal.R, z.pz, c); if (f.f > 1e-9 && f.L / f.f < r.rel) r = { ...f, pz: z.pz, id: z.id, rel: f.L / f.f }; } cal.cache.set(k, r); return r; }
+const ctxFlecha = () => { if (!cal.cache.has('ctx')) cal.cache.set('ctx', contextoAcero(cal.R.P.m)); return cal.cache.get('ctx'); }, flechaDe = (pz, c) => { const k = 'fp' + c.clave + '/' + pz; if (!cal.cache.has(k)) cal.cache.set(k, flechaPieza(cal.R, pz, c, ctxFlecha())); return cal.cache.get(k); };
+function flechaMax(c) { let r = { rel: Infinity, pz: null }; for (const z of M.piezas()) { if (esTirante(z.sec) || !cal.R.P.dePz.has(z.pz)) continue; const f = flechaDe(z.pz, c); if (f.f > 1e-9 && f.L / f.f < r.rel) r = { f: f.f, pz: z.pz, id: z.id, rel: f.L / f.f }; } return r; }
+/* Flecha de una barra en la vista actual; con una envolvente, la de la combinación de servicio en que es mayor: { c, F } */
+function flechaVista(pz) { const c = casoVer(); if (c) return { c, F: flechaDe(pz, c) }; const S = cal.R.casos.filter(q => q.tipo === 'ELS característica'); return (S.length ? S : cal.R.casos).map(c => ({ c, F: flechaDe(pz, c) })).reduce((a, b) => b.F.f / b.F.L > a.F.f / a.F.L ? b : a); }
+const textoFlecha = q => q.f < 5e-5 ? '0 mm' : `${fix(q.f * 1000, 1)} mm, L/${Math.round(q.L / q.f)} (L = ${fix(q.L)} m${q.vol ? ', el doble del vuelo' : ''})`;
+/* Cambia lo que se dibuja. Con una envolvente, la deformada pasa a la combinación de servicio que más desplaza la estructura, y al volver a un diagrama se recupera la envolvente */
+function verMag(k, otra) {
+  if (k === 'def' && (!casoVer() || (otra && cal.vuelve))) { if (cal.vuelve) cal.ver = cal.vuelve; const c = casoMasDeformado(cal.R); cal.vuelve = cal.ver; cal.ver = 'k:' + c.clave; } else if (k !== 'def' && cal.vuelve) { cal.ver = cal.vuelve; cal.vuelve = ''; }
+  cal.mag = k;
+}
 
 function panelCalculo() {
   if (cal.vista !== 'esf') { const p = $('#pCal'), y = p.scrollTop; p.innerHTML = cal.vista === 'ace' ? panelAcero() : panelUniones(); p.scrollTop = y; return; }
@@ -54,10 +67,10 @@ function panelCalculo() {
   if (valido()) {
     const hs = R.casos.filter(c => c.tipo === 'Hipótesis'), cs = R.casos.filter(c => c.tipo !== 'Hipótesis'), c = casoVer();
     H += campo('Ver', `<select data-cv="ver"><optgroup label="Envolventes">${opc(Object.entries(ENVS).filter(([t]) => cs.some(q => q.tipo === t)).map(([t, n]) => ['env:' + t, n]), cal.ver)}</optgroup><optgroup label="Hipótesis">${opc(hs.map(q => ['k:' + q.clave, q.nombre]), cal.ver)}</optgroup><optgroup label="Combinaciones">${opc(cs.map(q => ['k:' + q.clave, q.nombre]), cal.ver)}</optgroup></select>`) +
-      `<div class="mags">${Object.entries(MAGS).map(([k, [t]]) => `<button type="button" data-mag="${k}" aria-pressed="${cal.mag === k}"${k === 'def' && !c ? ' disabled title="Elige una hipótesis o una combinación"' : ''}>${t}</button>`).join('')}</div>` +
+      `<div class="mags">${Object.entries(MAGS).map(([k, [t]]) => `<button type="button" data-mag="${k}" aria-pressed="${cal.mag === k}">${t}</button>`).join('')}</div>` +
       campo('Escala', `<input type="range" data-cv="escala" min="-2" max="2" step="0.1" value="${Math.log10(cal.escala)}" aria-label="Escala del dibujo">`) +
       `<label class="chk"><input type="checkbox" data-cv="solo"${cal.solo ? ' checked' : ''}> Dibujar solo las barras seleccionadas</label>`;
-    if (c) { const d = despMax(c), f = flechaMax(c); H += `<dl><dt>Desplazamiento máximo</dt><dd>${mm(d.m)}${d.n ? ` en N${d.n}` : ''}</dd>${f.pz ? `<dt>Flecha relativa mayor</dt><dd>B${f.id}: ${mm(f.f)}, L/${Math.round(f.rel)}</dd>` : ''}</dl>`; if (c.aviso) H += `<p class="err">${esc(c.aviso)}</p>`; if (c.activos.size || R.P.E.some(e => e.tir)) H += `<p class="sv">Tirantes activos en este caso: ${c.activos.size} de ${R.P.E.filter(e => e.tir).length}.</p>`; }
+    if (c) { const d = puntoMaximo(R, c, datosVista()), f = flechaMax(c); if (cal.vuelve) H += '<p class="sv">Una envolvente no tiene una deformada única. Esta es la combinación de servicio que más desplaza la estructura; al elegir un diagrama vuelve la envolvente.</p>'; H += `<dl><dt>Desplazamiento máximo</dt><dd>${mm(d.m)}${d.n ? ` en N${d.n}` : d.b ? ` en B${d.b}, a ${fix(d.s)} m de N${M.pieza(d.b).i}` : ''}</dd>${f.pz ? `<dt>Flecha relativa mayor</dt><dd>B${f.id}: ${mm(f.f)}, L/${Math.round(f.rel)}</dd>` : ''}</dl>`; if (c.aviso) H += `<p class="err">${esc(c.aviso)}</p>`; if (c.activos.size || R.P.E.some(e => e.tir)) H += `<p class="sv">Tirantes activos en este caso: ${c.activos.size} de ${R.P.E.filter(e => e.tir).length}.</p>`; }
     else H += '<p class="sv">La envolvente dibuja, en cada sección, el máximo y el mínimo de todas sus combinaciones.</p>';
     { const L = c ? [c] : R.casos.filter(q => q.tipo === 'ELU' && q.acr !== undefined), a = L.reduce((x, q) => q.acr < x.acr ? q : x, { acr: Infinity }), n2 = L.filter(q => q.segundo).length;
       if (L.length && L[0].acr !== undefined) H += `<dl><dt>αcr${c ? '' : ' mínimo'}</dt><dd>${a.acr === Infinity ? 'sin compresión en pilares' : fix(a.acr, 2) + (c ? '' : ` (comb. ${numComb(a.nombre) || ''})`)}</dd>${a.phi ? `<dt>Imperfección φ</dt><dd>1/${Math.round(1 / a.phi)}</dd>` : ''}</dl><p class="sv">${a.acr >= 10 ? 'αcr ≥ 10: basta con el primer orden.' : R.ana.seg ? `αcr < 10: ${c ? (c.segundo ? 'esta combinación se ha calculado' : 'no se ha podido calcular') : `${n2} de ${L.length} combinaciones se han calculado`} en segundo orden (P-Δ).` : 'αcr < 10: haría falta el segundo orden, y está desactivado.'}</p>`; }
@@ -71,18 +84,18 @@ function panelCalculo() {
 function detallePieza(z, c) {
   const r = maximosPiezas().get(z.pz); if (!r) return ''; const f = v => fix(Math.abs(v) < 5e-4 ? 0 : v, 2), fila = (t, j, u) => `<tr><td>${t}</td><td class="n">${f(r.max[j])}</td><td class="n">${f(r.min[j])}</td><td>${u}</td></tr>`;
   let h = `<h3>Barra B${z.id} · ${esc(nombreSeccion(z.sec))}</h3><table class="detalle"><thead><tr><th></th><th class="n">Máximo</th><th class="n">Mínimo</th><th></th></tr></thead><tbody>${fila('N', 0, 'kN')}${fila('Vy', 1, 'kN')}${fila('Vz', 2, 'kN')}${fila('T', 3, 'kN·m')}${fila('My', 4, 'kN·m')}${fila('Mz', 5, 'kN·m')}</tbody></table>`;
-  if (c && !esTirante(z.sec)) { const q = flechaPieza(cal.R, z.pz, c); h += `<p>Flecha relativa: ${fix(q.f * 1000, 1)} mm${q.f > 1e-9 ? `, L/${Math.round(q.L / q.f)}` : ''} (L = ${fix(q.L)} m)</p>`; }
+  if (c && !esTirante(z.sec)) h += `<p>Flecha: ${textoFlecha(flechaDe(z.pz, c))}</p>`;
   return h;
 }
-$('#pCal').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.cal) lanzarCalculo(); else if (b.dataset.mag) { cal.mag = b.dataset.mag; refrescar(); } });
+$('#pCal').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.cal) lanzarCalculo(); else if (b.dataset.mag) { verMag(b.dataset.mag); refrescar(); } });
 $('#pCal').addEventListener('change', e => { const k = e.target.dataset.ana; if (k) hacer(() => { M.ana = validarAna({ ...M.ana, [k]: +e.target.value }); }); });
-$('#pCal').addEventListener('input', e => { const k = e.target.dataset.cv; if (k === 'escala') { cal.escala = 10 ** +e.target.value; vis.pedir(); } else if (k === 'solo') { cal.solo = e.target.checked; vis.pedir(); } else if (k === 'ver') { cal.ver = e.target.value; if (cal.mag === 'def' && !casoVer()) cal.mag = 'My'; refrescar(); } });
+$('#pCal').addEventListener('input', e => { const k = e.target.dataset.cv; if (k === 'escala') { cal.escala = 10 ** +e.target.value; vis.pedir(); } else if (k === 'solo') { cal.solo = e.target.checked; vis.pedir(); } else if (k === 'ver') { cal.ver = e.target.value; cal.vuelve = ''; if (cal.mag === 'def' && !casoVer()) cal.mag = 'My'; refrescar(); } });
 
 /* ---------- Tablas ---------- */
 function tablaEsfuerzos() {
   if (!valido()) return `<p class="vacio">${cal.viejo ? 'Los resultados ya no valen: vuelve a calcular.' : 'Todavía no hay resultados. Pulsa Calcular en la fase Cálculo.'}</p>`;
   const r = maximosPiezas(), c = casoVer(), f = v => fix(Math.abs(v) < 5e-4 ? 0 : v, 2), am = (o, j) => f(Math.max(Math.abs(o.max[j]), Math.abs(o.min[j])));
-  return `<p class="vacio">${esc(c ? c.nombre : ENVS[cal.ver.slice(4)])}. Valores máximos de cada barra; N positivo a tracción.</p><table><thead><tr><th>Barra</th><th>Sección</th><th class="n">L (m)</th><th class="n">N máx (kN)</th><th class="n">N mín (kN)</th><th class="n">|Vy|</th><th class="n">|Vz|</th><th class="n">|T|</th><th class="n">|My|</th><th class="n">|Mz| (kN·m)</th>${c ? '<th class="n">Flecha (mm)</th><th class="n">L/flecha</th>' : ''}</tr></thead><tbody>${M.piezas().map(z => { const o = r.get(z.pz); if (!o) return ''; const q = c && !esTirante(z.sec) ? flechaPieza(cal.R, z.pz, c) : null; return `<tr data-b="${z.id}"${sel.barras.has(z.id) ? ' class="sel"' : ''}><td>B${z.id}</td><td>${esc(nombreSeccion(z.sec))}</td><td class="n">${fix(M.largo(z))}</td><td class="n">${f(o.max[0])}</td><td class="n">${f(o.min[0])}</td>${[1, 2, 3, 4, 5].map(j => `<td class="n">${am(o, j)}</td>`).join('')}${c ? `<td class="n">${q ? fix(q.f * 1000, 1) : '–'}</td><td class="n">${q && q.f > 1e-9 ? Math.round(q.L / q.f) : '–'}</td>` : ''}</tr>`; }).join('')}</tbody></table>`;
+  return `<p class="vacio">${esc(c ? c.nombre : ENVS[cal.ver.slice(4)])}. Valores máximos de cada barra; N positivo a tracción.</p><table><thead><tr><th>Barra</th><th>Sección</th><th class="n">L (m)</th><th class="n">N máx (kN)</th><th class="n">N mín (kN)</th><th class="n">|Vy|</th><th class="n">|Vz|</th><th class="n">|T|</th><th class="n">|My|</th><th class="n">|Mz| (kN·m)</th>${c ? '<th class="n">Flecha (mm)</th><th class="n">L/flecha</th>' : ''}</tr></thead><tbody>${M.piezas().map(z => { const o = r.get(z.pz); if (!o) return ''; const q = c && !esTirante(z.sec) ? flechaDe(z.pz, c) : null; return `<tr data-b="${z.id}"${sel.barras.has(z.id) ? ' class="sel"' : ''}><td>B${z.id}</td><td>${esc(nombreSeccion(z.sec))}</td><td class="n">${fix(M.largo(z))}</td><td class="n">${f(o.max[0])}</td><td class="n">${f(o.min[0])}</td>${[1, 2, 3, 4, 5].map(j => `<td class="n">${am(o, j)}</td>`).join('')}${c ? `<td class="n">${q ? fix(q.f * 1000, 1) : '–'}</td><td class="n">${q && q.f > 1e-9 ? Math.round(q.L / q.f) : '–'}</td>` : ''}</tr>`; }).join('')}</tbody></table>`;
 }
 function tablaReacciones() {
   if (!valido()) return `<p class="vacio">${cal.viejo ? 'Los resultados ya no valen: vuelve a calcular.' : 'Todavía no hay resultados.'}</p>`;
@@ -97,10 +110,11 @@ vis.capaCalculo = function (g, lin, txt) {
   if (modo !== 'calc' || !valido()) return; const R = cal.R, c = casoVer(), pr = p => vis.proyectar(p);
   const [a, b] = vis.limites(), tam = V.len(V.sub(b, a)) || 1;
   if (cal.mag === 'def') {
-    if (!c) return; const D = datosVista(); const dm = despMax(c, i => vis.veNudo(i)), mx = dm.m; if (!mx) return; const k = 0.06 * tam / mx * cal.escala;
-    R.P.E.forEach((e, i) => { if (!vis.veBarra(e.z.id)) return; const d = D[i], P = d.x.map((x, j) => pr(V.add(V.add(e.A, V.mul(e.R[0], x)), V.mul(V.add(V.add(V.mul(e.R[0], d.d[j][0]), V.mul(e.R[1], d.d[j][1])), V.mul(e.R[2], d.d[j][2])), k)))); g.strokeStyle = C_DEF; g.lineWidth = e.tir ? 1.4 : 2.2; g.setLineDash(e.tir && !c.activos.has(e.k) ? [4, 4] : []); g.beginPath(); P.forEach((q, j) => { if (q) j ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]); }); g.stroke(); g.setLineDash([]); });
-    const n = dm.n && M.nudo(dm.n); if (n) { const q = pr([n.x, n.y, n.z].map((v, j) => v + c.u[R.P.dof(n.id, j)] * k)); if (q) txt(`${fix(dm.m * 1000, 1)} mm`, q[0] + 8, q[1] - 10, C_DEF); }
-    txt(`Desplazamientos ampliados ×${fix(k, 0)}`, 120, 20, C_DEF); return;
+    if (!c) return; const D = datosVista(), so = cal.solo && piezasSel().length ? new Set(piezasSel().map(p => p.pz)) : null, ve = e => vis.veBarra(e.z.id) && (!so || so.has(e.z.pz)), nso = so && new Set(R.P.E.filter(ve).flatMap(e => [e.b.i, e.b.j]));
+    const dm = puntoMaximo(R, c, D, i => vis.veNudo(i) && (!nso || nso.has(i)), id => vis.veBarra(id) && (!so || so.has(M.barra(id).pz))), mx = dm.m; if (mx < 1e-9) { txt('Sin desplazamientos apreciables', 120, 20, C_DEF); return; } const k = 0.06 * tam / mx * cal.escala, punto = (e, d, j) => V.add(V.add(e.A, V.mul(e.R[0], d.x[j])), V.mul(V.add(V.add(V.mul(e.R[0], d.d[j][0]), V.mul(e.R[1], d.d[j][1])), V.mul(e.R[2], d.d[j][2])), k));
+    R.P.E.forEach((e, i) => { if (!ve(e)) return; const d = D[i], P = d.x.map((x, j) => pr(punto(e, d, j))); g.strokeStyle = C_DEF; g.lineWidth = e.tir ? 1.4 : 2.2; g.setLineDash(e.tir && !c.activos.has(e.k) ? [4, 4] : []); g.beginPath(); P.forEach((q, j) => { if (q) j ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]); }); g.stroke(); g.setLineDash([]); });
+    const n = dm.n && M.nudo(dm.n), q = pr(n ? [n.x, n.y, n.z].map((v, j) => v + c.u[R.P.dof(n.id, j)] * k) : punto(R.P.E[dm.i], D[dm.i], dm.j)); if (q) txt(`${fix(mx * 1000, 1)} mm`, q[0] + 8, q[1] - 10, C_DEF);
+    const nc = numComb(c.nombre); txt(`Deformada${nc ? `, combinación ${nc}` : ''} · ampliada ×${k < 10 ? fix(k, 1) : fix(k, 0)}`, 120, 20, C_DEF); return;
   }
   if (cal.mag === 'R') {
     const L = c ? [c] : casosEnv(), ids = [...L[0].reac.keys()].filter(i => vis.veNudo(i)); let mx = 0; const v = i => c ? c.reac.get(i) : [0, 1, 2, 3, 4, 5].map(k => { const a2 = L.map(q => q.reac.get(i)[k]); const hi = Math.max(...a2), lo = Math.min(...a2); return Math.abs(hi) >= Math.abs(lo) ? hi : lo; });
@@ -143,11 +157,11 @@ function tablaDiagramas() {
   if (!valido()) return `<p class="vacio">${cal.viejo ? 'Los resultados ya no valen: vuelve a calcular.' : 'Todavía no hay resultados. Pulsa Calcular en la fase Cálculo.'}</p>`;
   const ps = piezasSel(); if (!ps.length) return '<p class="vacio">Selecciona una o varias barras para ver aquí sus diagramas de esfuerzos.</p>';
   const R = cal.R, D = datosVista(), c = casoVer(), idx = new Map(R.P.E.map((e, i) => [e, i])), lim = 12;
-  let h = `<p class="vacio">${esc(c ? c.nombre : ENVS[cal.ver.slice(4)] + ': máximo en azul y mínimo en rojo')}. Valores positivos hacia arriba; N positivo a tracción. Distancias desde el nudo inicial.</p>`;
+  let h = `<p class="vacio">${esc(c ? c.nombre : ENVS[cal.ver.slice(4)] + ': máximo en azul y mínimo en rojo')}. Valores positivos hacia arriba; N positivo a tracción. Distancias desde el nudo inicial. La deformada se mide respecto a la recta entre apoyos.</p>`;
   for (const z of ps.slice(0, lim)) {
     const T = R.P.dePz.get(z.pz); if (!T) continue; const Lt = T.reduce((m, e) => Math.max(m, e.o + e.L), 0), pts = { x: [], a: [], b: [] };
     for (const e of T) { const d = D[idx.get(e)]; d.x.forEach((x, k) => { pts.x.push(e.o + x); pts.a.push(d.S ? d.S[k] : d.max[k]); pts.b.push(d.S ? null : d.min[k]); }); }
-    h += `<div class="dgPieza"><h4>B${z.id} · ${esc(nombreSeccion(z.sec))} · N${z.i} → N${z.j} · L = ${fix(Lt)} m</h4><div class="dgFila">${Object.entries(IMAG).map(([m, j]) => graficoEsf(m, j, pts, Lt)).join('')}</div></div>`;
+    const fl = esTirante(z.sec) ? null : flechaVista(z.pz); h += `<div class="dgPieza"><h4>B${z.id} · ${esc(nombreSeccion(z.sec))} · N${z.i} → N${z.j} · L = ${fix(Lt)} m</h4>${fl ? `<p class="sv">Flecha mayor: ${textoFlecha(fl.F)}${fl.F.f < 5e-6 ? '' : `, a ${fix(fl.F.x)} m de N${z.i}`}${c ? '' : `, con la combinación ${numComb(fl.c.nombre) || fl.c.nombre} (${fl.c.tipo})`}.</p>` : ''}<div class="dgFila">${Object.entries(IMAG).map(([m, j]) => graficoEsf(m, j, pts, Lt)).join('')}${fl ? graficoDef(fl.F, Lt, c ? '' : numComb(fl.c.nombre)) : ''}</div></div>`;
   }
   if (ps.length > lim) h += `<p class="vacio">Se muestran las ${lim} primeras barras de las ${ps.length} seleccionadas.</p>`;
   return h;
@@ -163,4 +177,15 @@ function graficoEsf(m, j, P, Lt) {
   return `<svg class="dg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${MAGS[m][0]} de la barra"><text x="${ml}" y="12" class="dgT">${MAGS[m][0]} (${MAGS[m][1]})</text>
     ${nulo ? '' : (b ? curva(b, C_MIN, 'rgba(198,40,40,.10)') : '') + curva(a, C_DIAG, 'rgba(21,101,192,.13)')}<line x1="${X(0)}" y1="${y0}" x2="${X(Lt)}" y2="${y0}" stroke="#555" stroke-width="1.2"/>
     ${nulo ? `<text x="${W / 2}" y="${y0 - 5}" text-anchor="middle" fill="#888">0</text>` : rot(a, C_DIAG, b ? false : null) + (b ? rot(b, C_MIN, true) : '')}</svg>`;
+}
+/* Deformada de una barra respecto a sus apoyos, en mm: eje z local en línea continua y eje y a trazos, si cuenta */
+function graficoDef(F, Lt, nc) {
+  const W = 250, H = 130, ml = 8, mr = 8, mt = 34, mb = 16, P = F.pts, mx = P.reduce((a, q) => Math.max(a, Math.abs(q.y), Math.abs(q.z)), 0) * 1000, nulo = mx < 0.05, X = x => ml + (W - ml - mr) * x / (Lt || 1), y0 = mt + (H - mt - mb) / 2, Y = v => y0 - v * 1000 / mx * (H - mt - mb) / 2;
+  const L = nulo ? [] : ['z', 'y'].filter(k => P.some(q => Math.abs(q[k]) * 1000 > Math.max(0.05, 0.02 * mx))), dos = L.length > 1;
+  const R = L.map(k => { const w = P.reduce((a, q) => Math.abs(q[k]) > Math.abs(a[k]) ? q : a), x = X(w.s), t = `${dos ? k + ': ' : ''}${fix(w[k] * 1000, 1)} (x = ${fix(w.s)})`, l = 5 * t.length, an = x < 60 ? 'start' : x > W - 60 ? 'end' : 'middle', xt = an === 'start' ? Math.max(x, ml + 2) : an === 'end' ? Math.min(x, W - mr - 2) : x; return { t, an, xt, x0: xt - (an === 'start' ? 0 : an === 'end' ? l : l / 2), l, y: Y(w[k]) + (w[k] >= 0 ? -4 : 11), v: w[k] }; });
+  if (dos && Math.abs(R[0].y - R[1].y) < 10 && R[0].x0 < R[1].x0 + R[1].l && R[1].x0 < R[0].x0 + R[0].l) R[1].y = y0 + (R[1].v >= 0 ? 15 : -5); // si los dos valores se pisan, el segundo va al otro lado del eje
+  const curva = (k, i) => `<polyline points="${P.map(q => `${X(q.s).toFixed(1)},${Y(q[k]).toFixed(1)}`).join(' ')}" fill="none" stroke="${C_DEF}" stroke-width="${k === 'z' ? 1.8 : 1.4}"${k === 'y' ? ' stroke-dasharray="5 3"' : ''}/><text x="${R[i].xt}" y="${R[i].y}" fill="${C_DEF}" text-anchor="${R[i].an}">${R[i].t}</text>`;
+  const ap = [...new Set(F.vanos.flatMap(t => [t.vol < 0 ? null : t.s0, t.vol > 0 ? null : t.s1]).filter(s => s !== null).map(s => P.length ? Math.min(Math.max(s, P[0].s), P[P.length - 1].s) : s))];
+  return `<svg class="dg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Deformada de la barra"><text x="${ml}" y="12" class="dgT">Deformada (mm)${nc ? ` · comb. ${nc}` : ''}</text>${dos ? `<text x="${W - mr}" y="12" text-anchor="end" fill="${C_DEF}">z continua, y a trazos</text>` : L[0] === 'y' ? `<text x="${W - mr}" y="12" text-anchor="end" fill="${C_DEF}">eje y</text>` : ''}
+    <line x1="${X(0)}" y1="${y0}" x2="${X(Lt)}" y2="${y0}" stroke="#555" stroke-width="1.2"/>${ap.map(s => `<path d="M${X(s).toFixed(1)} ${y0}l-3.5 6h7z" fill="#555"/>`).join('')}${nulo ? `<text x="${W / 2}" y="${y0 - 5}" text-anchor="middle" fill="#888">0</text>` : L.map(curva).join('')}</svg>`;
 }

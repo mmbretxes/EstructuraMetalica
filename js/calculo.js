@@ -274,10 +274,3 @@ function diagramaTramo(R, e, caso, n = 24) {
   const L = e.L, d = x.map((s, i) => { const t = s / L; return [ue[0][0] + (ue[1][0] - ue[0][0]) * t, v[i] + ue[0][1] + (ue[1][1] - ue[0][1] - v[v.length - 1]) * t, w[i] + ue[0][2] + (ue[1][2] - ue[0][2] - w[w.length - 1]) * t]; });
   return { x, S, d };
 }
-/* Flecha de una barra completa: máxima separación de la deformada respecto a la recta que une sus extremos desplazados */
-function flechaPieza(R, pz, caso) {
-  const E = R.P.dePz.get(pz), pts = []; for (const e of E) { const g = diagramaTramo(R, e, caso); g.x.forEach((x, i) => pts.push({ s: e.o + x, d: [0, 1, 2].map(k => e.R[0][k] * g.d[i][0] + e.R[1][k] * g.d[i][1] + e.R[2][k] * g.d[i][2]) })); }
-  const s0 = pts[0].s, L = pts[pts.length - 1].s - s0, a = pts[0].d, b = pts[pts.length - 1].d, ex = E[0].R[0]; let f = 0;
-  for (const p of pts) { const r = V.sub(p.d, V.add(a, V.mul(V.sub(b, a), (p.s - s0) / L))), perp = V.sub(r, V.mul(ex, V.dot(r, ex))); f = Math.max(f, V.len(perp)); }
-  return { f, L };
-}

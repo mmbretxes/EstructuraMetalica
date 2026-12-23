@@ -206,15 +206,37 @@ function presilla(q, VEd, t, ac) {
 
 /* ---------- Longitudes de pandeo ---------- */
 function contextoAcero(m) { const en = new Map(m.nudos.map(n => [n.id, []])); for (const b of m.barras) { en.get(b.i).push([b, 1]); en.get(b.j).push([b, -1]); } return { m, en, pil: tramosPilar(m) }; }
-/* Tramos entre nudos que impiden moverse según los ejes locales z (y: pandeo alrededor de y) e y (z: alrededor de z), y entre apoyos por debajo (f) para la flecha. En m */
+/* Tramos entre nudos que impiden moverse según los ejes locales z (y: pandeo alrededor de y) e y (z: alrededor de z). En m */
 function tramosPandeo(C, z, E) {
   const { m, en, pil } = C, ej = E[0].ej, nd = [{ id: E[0].b.i, s: 0 }, ...E.map(e => ({ id: e.b.j, s: e.o0 + e.L0 }))];
-  const fija = (q, u, abajo) => m.nudo(q.id).ap.slice(0, 3).some((a, k) => a && Math.abs(u[k]) > 0.5) || en.get(q.id).some(([b, s]) => { if (b.pz === z.pz) return false; const d = V.mul(V.norm(V.sub(m.pos(b.j), m.pos(b.i))), s); return abajo ? d[2] < -0.5 : Math.abs(V.dot(d, u)) > 0.5; });
+  const fija = (q, u) => m.nudo(q.id).ap.slice(0, 3).some((a, k) => a && Math.abs(u[k]) > 0.5) || en.get(q.id).some(([b, s]) => { if (b.pz === z.pz) return false; const d = V.mul(V.norm(V.sub(m.pos(b.j), m.pos(b.i))), s); return Math.abs(V.dot(d, u)) > 0.5; });
   // apoyo en una viga que cruza bastante más rígida (correas sobre dinteles): sigue al otro lado del nudo y su I/L³ es más del triple
   const kv = (s, l) => { const p = propiedades(s.sec), e = ejesLocales(m.pos(s.i), m.pos(s.j), s.giro); return p.E * (p.Iy * e.z[2] ** 2 + p.Iz * e.y[2] ** 2) / l ** 3; }, k0 = kv(z, m.largo(z)), sale = ([b, s]) => V.mul(V.norm(V.sub(m.pos(b.j), m.pos(b.i))), s);
   const cruza = q => { const l = en.get(q.id).filter(r => r[0].pz !== z.pz && !esTirante(r[0].sec) && Math.abs(sale(r)[2]) < 0.8); return l.some((r, i) => l.some((t, j) => j > i && V.dot(sale(r), sale(t)) < -0.5 && (() => { const a = m.pieza(r[0].id), b = m.pieza(t[0].id), L = m.largo(a) + (a.pz === b.pz ? 0 : m.largo(b)); return Math.min(kv(a, L), kv(b, L)) > 3 * k0; })())); };
-  const corta = (u, ab) => { const l = nd.filter((q, i) => i === 0 || i === nd.length - 1 || fija(q, u, ab) || (Math.abs(u[2]) > 0.5 && cruza(q))); return l.slice(1).map((q, i) => ({ a: l[i], b: q, s0: l[i].s, s1: q.s, L: q.s - l[i].s })); };
-  return { y: corta(ej.z), z: corta(ej.y), f: corta([0, 0, 1], true), pilar: pil.has(z.bs[0].id) };
+  const corta = u => { const l = nd.filter((q, i) => i === 0 || i === nd.length - 1 || fija(q, u) || (Math.abs(u[2]) > 0.5 && cruza(q))); return l.slice(1).map((q, i) => ({ a: l[i], b: q, s0: l[i].s, s1: q.s, L: q.s - l[i].s })); };
+  return { y: corta(ej.z), z: corta(ej.y), nd, fija, cruza, pilar: pil.has(z.bs[0].id) };
+}
+/* Vanos en que se mide la flecha de una barra: [{ a, b, s0, s1, vol, duda }]. Las vigas, de apoyo a apoyo en vertical; los pilares y las barras muy inclinadas, entre los nudos sujetos en las dos direcciones.
+   vol: voladizo con la punta en el final (1) o en el inicio (-1); duda: a la punta llegan otras barras, y en cada caso hay que mirar si la sostienen (esVoladizo) */
+function tramosFlecha(C, z, E, T = tramosPandeo(C, z, E)) {
+  const { m, en, pil } = C, { nd, fija } = T, pz = z.pz, cer = C.cercha || (C.cercha = encuentros(m).cercha), ej = E[0].ej, n = nd.length - 1, viga = !T.pilar && Math.abs(ej.x[2]) < 0.7;
+  const sale = ([b, s]) => V.mul(V.norm(V.sub(m.pos(b.j), m.pos(b.i))), s), fin = ([b, s]) => s > 0 ? b.j : b.i, barra = ([b]) => !esTirante(b.sec), otras = id => en.get(id).filter(([b]) => b.pz !== pz), ap = id => m.nudo(id).ap;
+  // apoyado: hay un apoyo, un pilar o una barra que baja hasta ellos; no lo es una barra colgada. firme: lo sostiene además una cercha, un tirante desde arriba u otra viga con apoyos a los dos lados
+  const baja = (id, v = new Set()) => !!ap(id)[2] || en.get(id).some(([b]) => pil.has(b.id)) || (!v.has(id) && !!v.add(id) && en.get(id).some(r => r[0].pz !== pz && barra(r) && sale(r)[2] < -0.5 && baja(fin(r), v)));
+  const cuelga = id => otras(id).some(r => !barra(r) && sale(r)[2] > 0.4), entre = (p, id, no, k) => { const l = m.pieza(p.id).bs, ids = [l[0].i, ...l.map(b => b.j)], i = ids.indexOf(id); return ids.slice(0, i).some(q => firme(q, no, k)) && ids.slice(i + 1).some(q => firme(q, no, k)); };
+  const firme = (id, no, k) => baja(id) || cuelga(id) || en.get(id).some(([b]) => !no.has(b.pz) && cer.has(b.pz)) || (k > 0 && lleva(id, no, k)), lleva = (id, no, k) => en.get(id).some(r => !no.has(r[0].pz) && barra(r) && Math.abs(sale(r)[2]) < 0.8 && entre(r[0], id, new Set([...no, r[0].pz]), k - 1));
+  const gira = i => { const f = i ? E[E.length - 1].b : E[0].b; return !(i ? f.rj : f.ri) && (ap(nd[i].id).slice(3).some(Boolean) || otras(nd[i].id).some(r => barra(r) && !(r[1] > 0 ? r[0].ri : r[0].rj))); }; // el extremo no puede girar suelto
+  // punta: 0, extremo sostenido o con una barra que lo continúa; 1, libre; 2, solo llegan barras de través o la sigue otra tras una rótula
+  const punta = i => { const id = nd[i].id, l = otras(id), a = ap(id), x = V.mul(ej.x, i ? 1 : -1), f = i ? E[E.length - 1].b.rj : E[0].b.ri; if (!viga) return !a.some(Boolean) && !l.length ? 1 : 0; if (a[2] || a[3] || a[4]) return 0; if (!l.length) return 1;
+    return firme(id, new Set([pz]), 2) || l.some(r => { const c = V.dot(sale(r), x); return barra(r) && Math.abs(c) > 0.5 && !(c > 0.97 && (f || (r[1] > 0 ? r[0].ri : r[0].rj))); }) ? 0 : 2; };
+  const cortes = new Set([0, n]); for (let i = 1; i < n; i++) { const q = nd[i]; if (viga ? baja(q.id) || cuelga(q.id) || (cer.has(pz) && otras(q.id).some(r => cer.has(r[0].pz) && sale(r)[2] < -0.5)) || T.cruza(q) : fija(q, ej.y) && fija(q, ej.z)) cortes.add(i); }
+  // el vuelo empieza en el último nudo que sostiene la barra, aunque lo haga una viga poco más rígida que ella
+  const P = [punta(0), punta(n)]; for (const s of [0, 1]) if (P[s]) for (let i = s ? n - 1 : 1; i > 0 && i < n && !cortes.has(i); i += s ? -1 : 1) if (viga ? lleva(nd[i].id, new Set([pz]), 2) : otras(nd[i].id).length || ap(nd[i].id).some(Boolean)) { cortes.add(i); break; }
+  const l = [...cortes].sort((a, b) => a - b); return l.slice(1).map((j, k) => { const i = l[k], pa = i ? 0 : P[0], pb = j < n ? 0 : P[1], v = pa && pb ? 0 : pb && (i || gira(0)) ? 1 : pa && (j < n || gira(n)) ? -1 : 0; return { a: nd[i], b: nd[j], s0: nd[i].s, s1: nd[j].s, vol: v, duda: !!v && (v > 0 ? pb : pa) === 2 }; });
+}
+/* Voladizo de un vano en un caso. Si a la punta llegan otras barras, lo es cuando la viga las sostiene a ellas: la fuerza vertical en la punta va al revés que en el arranque, o casi no la hay */
+function esVoladizo(t, E, c) {
+  if (!t.duda) return t.vol; const l = E.filter(e => e.o0 > t.s0 - 1e-6 && e.o0 + e.L0 < t.s1 + 1e-6), fz = (e, k) => [0, 1, 2].reduce((s, i) => s + e.R[i][2] * c.F[e.k][k + i], 0), a = fz(l[0], 0), b = fz(l[l.length - 1], 6), [r, p] = t.vol > 0 ? [a, b] : [b, a]; return r * p < 0 || Math.abs(p) < 0.05 * Math.abs(r) ? t.vol : 0;
 }
 /* Coeficiente de pandeo de un tramo de pilar (L en mm) en el plano de su eje local h, con los factores de distribución de sus nudos */
 function betaPilar(C, z, t, ej, eje, tras) {
@@ -298,21 +320,21 @@ function comprobarPieza(C, R, z, casos = R.casos) {
       for (const st of sitios) { const R1 = FR(st.ss, st.ext); for (const { c, P: P0, Q: P = P0 } of todas) { const l = P.filter(q => Math.abs(q.x - st.s) < 1e-4); if (!l.length) continue; const vz = l.map(q => q.S[2]), F = st.ext ? Math.max(...vz.map(Math.abs)) : Math.max(...vz) - Math.min(...vz), n1 = Math.max(...l.map(q => Math.abs(q.S[4]))) / Mpl, n2 = F / R1.F; if (F < 1) continue; pon('par', 'Sección', 'Carga concentrada sobre el alma', 'EN 1993-1-5 6 y 7.2', Math.max(n2, (n2 + 0.8 * n1) / 1.4), `${_ekN(F)} ≤ ${_ekN(R1.F)} a ${_fx(st.s, 2)} m${st.carga ? ' (carga puntual)' : st.ext ? ' (apoyo extremo)' : ''}, sin rigidizadores: ly = ${_fx(R1.ly, 0)} mm, χF = ${_fx(R1.xF, 2)}${n1 > 0.01 ? `; con el flector, ${_fx(n2 + 0.8 * n1, 2)} ≤ 1,4` : ''}`, c.nombre); } } }
   }
   if (viga) {
-    const libre = id => !m.nudo(id).ap.some(Boolean) && C.en.get(id).every(([b]) => b.pz === z.pz), vz = V.norm(V.sub([0, 0, 1], V.mul(ej.x, ej.x[2]))), perp = q => Math.abs(V.dot(q, vz)), est = E.flatMap(e => Array.from({ length: 13 }, (_, i) => ({ e, x: e.L * i / 12 })));
+    const TF = tramosFlecha(C, z, E, T), vz = V.norm(V.sub([0, 0, 1], V.mul(ej.x, ej.x[2]))), perp = q => Math.abs(V.dot(q, vz)), est = E.flatMap(e => Array.from({ length: 13 }, (_, i) => ({ e, x: e.L * i / 12 })));
     const despl = c => { const D = new Map(); return { p: est.map(({ e, x }) => { if (!D.has(e)) D.set(e, diagramaTramo(R, e, c, 12)); const g = D.get(e), i = g.x.findIndex(v => Math.abs(v - x) < 1e-9); return { s: e.o + x, d: [0, 1, 2].map(k => e.R[0][k] * g.d[i][0] + e.R[1][k] * g.d[i][1] + e.R[2][k] * g.d[i][2]) }; }), giro: id => [3, 4, 5].map(k => c.u[R.P.dof(id, k)]) }; };
     const hc = new Map(R.casos.filter(c => c.tipo === 'Hipótesis' && c.t.length === 1).map(c => [c.t[0][0], c])), dh = new Map(), deHip = h => { if (!dh.has(h)) dh.set(h, despl(hc.get(h))); return dh.get(h); };
     const suma = l => ({ p: est.map((_, i) => ({ s: l.length ? deHip(l[0][0]).p[i].s : 0, d: l.reduce((a, [h, f]) => V.add(a, V.mul(deHip(h).p[i].d, f)), [0, 0, 0]) })), giro: id => l.reduce((a, [h, f]) => V.add(a, V.mul(deHip(h).giro(id), f)), [0, 0, 0]) });
     const hip = h => m.hip.find(q => q.id === h) || {}, perm = h => TIPOS_HIP[hip(h).tipo] && TIPOS_HIP[hip(h).tipo].fam === 'G', antes = h => perm(h) && (G.ant === 'perm' || hip(h).pp);
-    const flecha = (Dd, lim, id, nombre, comb, extra) => { if (!lim) return; for (const t of T.f) {
-      const l = Dd.p.filter(q => q.s >= t.s0 - 1e-6 && q.s <= t.s1 + 1e-6); if (l.length < 2) continue; const a = l[0], b = l[l.length - 1], Lt = b.s - a.s, vol = libre(t.a.id) ? [t.b, b, a] : libre(t.b.id) ? [t.a, a, b] : null; let f = 0, Lf = Lt;
+    const flecha = (Dd, lim, id, nombre, c, extra) => { if (!lim) return; for (const t of TF) {
+      const l = Dd.p.filter(q => q.s >= t.s0 - 1e-6 && q.s <= t.s1 + 1e-6); if (l.length < 2) continue; const a = l[0], b = l[l.length - 1], Lt = b.s - a.s, v = esVoladizo(t, E, c), vol = v < 0 ? [t.b, b, a] : v ? [t.a, a, b] : null; let f = 0, Lf = Lt;
       if (vol) { const [n, r, p] = vol; f = perp(V.sub(p.d, V.add(r.d, V.cross(Dd.giro(n.id), V.mul(ej.x, p.s - r.s))))); Lf = 2 * Lt; } else for (const p of l) f = Math.max(f, perp(V.sub(p.d, V.add(a.d, V.mul(V.sub(b.d, a.d), (p.s - a.s) / Lt)))));
-      pon(id, 'Servicio', (vol ? 'Voladizo: ' : '') + nombre, 'CTE DB SE 4.3.3.1', f / (Lf / lim), `${_fx(f * 1000, 1)} mm = L/${_fx(Math.min(99999, Lf / Math.max(f, 1e-9)), 0)}, con L = ${_fx(Lf, 2)} m${vol ? ' (doble del vuelo)' : ''}; límite L/${lim}${extra}`, comb); } };
+      pon(id, 'Servicio', (vol ? 'Voladizo: ' : '') + nombre, 'CTE DB SE 4.3.3.1', f / (Lf / lim), `${_fx(f * 1000, 1)} mm = L/${_fx(Math.min(99999, Lf / Math.max(f, 1e-9)), 0)}, con L = ${_fx(Lf, 2)} m${vol ? ' (doble del vuelo)' : ''}; límite L/${lim}${extra}`, c.nombre); } };
     const fi = u.fi ?? G.fi, todasHip = [...hc.keys()].every(h => hc.has(h)) && hc.size;
     for (const c of els) {
-      if (todasHip && c.t.every(([h]) => hc.has(h))) { const ac = c.t.filter(([h]) => !antes(h)), va = c.t.filter(([h]) => !perm(h)); if (ac.length) flecha(suma(ac), fi, 'fli', 'Flecha activa (integridad)', c.nombre, G.ant === 'perm' ? ', sin las cargas permanentes' : ', sin el peso propio'); if (va.length) flecha(suma(va), G.fc, 'flc', 'Flecha de las acciones variables (confort)', c.nombre, ''); }
-      else flecha(despl(c), fi, 'fli', 'Flecha total (integridad)', c.nombre, '');
+      if (todasHip && c.t.every(([h]) => hc.has(h))) { const ac = c.t.filter(([h]) => !antes(h)), va = c.t.filter(([h]) => !perm(h)); if (ac.length) flecha(suma(ac), fi, 'fli', 'Flecha activa (integridad)', c, G.ant === 'perm' ? ', sin las cargas permanentes' : ', sin el peso propio'); if (va.length) flecha(suma(va), G.fc, 'flc', 'Flecha de las acciones variables (confort)', c, ''); }
+      else flecha(despl(c), fi, 'fli', 'Flecha total (integridad)', c, '');
     }
-    for (const c of casos.filter(c => c.tipo === 'ELS casi permanente')) flecha(despl(c), G.fa, 'fla', 'Flecha casi permanente (apariencia)', c.nombre, '');
+    for (const c of casos.filter(c => c.tipo === 'ELS casi permanente')) flecha(despl(c), G.fa, 'fla', 'Flecha casi permanente (apariencia)', c, '');
   }
   if (T.pilar && G.ds) for (const c of els) for (const t of ty) { const f = Math.hypot(...[0, 1].map(k => c.u[R.P.dof(t.n1, k)] - c.u[R.P.dof(t.n0, k)])), H = t.L / 1000; pon('des', 'Servicio', 'Desplome', 'CTE DB SE 4.3.3.2', f / (H / G.ds), `${_fx(f * 1000, 1)} mm = H/${_fx(Math.min(99999, H / Math.max(f, 1e-9)), 0)}, con H = ${_fx(H, 2)} m; límite H/${G.ds}`, c.nombre); }
   return fin({ d, ty, tz, ud: ud && { ...ud, tp }, pilar: T.pilar, viga });
