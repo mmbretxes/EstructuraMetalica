@@ -66,23 +66,24 @@ function mallaUnion(r, m, fuera = new Set()) {
     if (s > 0) barra(b.sec, e, S, F, plano, null, 'real', f, color); else barra(b.sec, e, F, S, null, plano, f, 'real', color);
   };
   J.vigas.forEach((v, i) => {
-    const w = D.v[i], p = v.d.q, x = v.s * q.h / 2, u = V.norm(V.add(V.mul(J.zc, v.s), V.mul(J.up, v.tan))), y0 = Math.max(v.xo - p.b / 2, -q.b / 2), y1 = Math.min(v.xo + p.b / 2, q.b / 2);
-    const ca = v.ca, u2 = ca ? V.norm(V.add(V.mul(J.zc, v.s), V.mul(J.up, ca.tani))) : u;
-    viga(v, q.h / 2, J.zc, { sup: ['viga-sup' + i, 'sol-sup' + i, 'cvig' + i], inf: ca ? ['cvig' + i] : ['viga-inf' + i, 'sol-inf' + i], alma: ['solv' + i, 'cpun' + i] });
-    for (const [t, g, tv, af, ux, r0] of [[v.sup, 1, v.tf, w.af, u, p.tw / 2 + p.r], ca ? [v.inf, -1, v.tfi, w.afi, u2, ca.tw / 2] : [v.inf, -1, v.tf, w.af, u, p.tw / 2 + p.r]]) {
+    const w = D.v[i], p = v.d.q, te = D.te && D.te[i], tp = te ? te.tp : 0, x = v.s * (q.h / 2 + tp), u = V.norm(V.add(V.mul(J.zc, v.s), V.mul(J.up, v.tan))), y0 = Math.max(v.xo - p.b / 2, te ? v.xo - te.b / 2 : -q.b / 2), y1 = Math.min(v.xo + p.b / 2, te ? v.xo + te.b / 2 : q.b / 2);
+    const ca = v.ca, sup = v.sup + v.tan * tp, inf0 = v.inf0 + v.tan * tp, inf = v.inf + (ca ? ca.tani : v.tan) * tp, u2 = ca ? V.norm(V.add(V.mul(J.zc, v.s), V.mul(J.up, ca.tani))) : u;
+    viga(v, q.h / 2 + tp, J.zc, { sup: ['viga-sup' + i, 'sol-sup' + i, 'cvig' + i], inf: ca ? ['cvig' + i] : ['viga-inf' + i, 'sol-inf' + i], alma: ['solv' + i, 'cpun' + i] });
+    for (const [t, g, tv, af, ux, r0] of [[sup, 1, v.tf, w.af, u, p.tw / 2 + p.r], ca ? [inf, -1, v.tfi, w.afi, u2, ca.tw / 2] : [inf, -1, v.tf, w.af, u, p.tw / 2 + p.r]]) {
       const ti = t - g * tv, arr = V.mul(J.up, g), aba = V.mul(J.up, -g);
       if (D.sa) { const a = Math.min(t, ti) - 1, h = tv + 2; prisma([P(x, a, y0), P(x, a, y1), P(x, a + h, y1), P(x, a + h, y0)], V.mul(ux, 4 * k), SOLD_3D); cordones.push({ tipo: 'ala-tope', l: y1 - y0, a: 0 }); continue; }
       cordon('ala', P(x, t, y0), P(x, t, y1), ux, arr, af); cordon('ala', P(x, ti, y0), P(x, ti, v.xo - r0), ux, aba, af); cordon('ala', P(x, ti, v.xo + r0), P(x, ti, y1), ux, aba, af);
     }
-    for (const h of [-1, 1]) cordon('alma', P(x, v.inf0 + v.tf + p.r, v.xo + h * p.tw / 2), P(x, v.sup - v.tf - p.r, v.xo + h * p.tw / 2), V.mul(J.zc, v.s), V.mul(J.yc, h), w.aw);
+    for (const h of [-1, 1]) cordon('alma', P(x, inf0 + v.tf + p.r, v.xo + h * p.tw / 2), P(x, sup - v.tf - p.r, v.xo + h * p.tw / 2), V.mul(J.zc, v.s), V.mul(J.yc, h), w.aw);
     if (!ca) return;
     // cartela: alma y ala, con sus cordones contra el pilar, la viga y entre sí; el ala de la viga que queda en medio se suelda como el alma
     const ct = contornoCartela(v, w.rp ? w.trp : 0), en = (c, y) => P(v.s * (q.h / 2 + c[0]), c[1], y), base = colorSeccion(v.b.sec), ver = vista(v.b), [sAlma, sAla] = ct.alma ? solidosCartela(J, v) : [null, solidosCartela(J, v)[0]], ab = V.mul(J.up, -1), nv = V.mul(V.norm(V.sub(J.up, V.mul(u, V.dot(J.up, u)))), -1), na = V.norm(V.sub(J.up, V.mul(u2, V.dot(J.up, u2))));
     if (ver) { if (sAlma) prisma(sAlma.B, sAlma.h, colorZona3D(r, ['calm' + i], base)); prisma(sAla.B, sAla.h, colorZona3D(r, ['viga-inf' + i, 'sol-inf' + i], base)); }
-    for (const h of [-1, 1]) { const yw = v.xo + h * ca.tw / 2, ht = V.mul(J.yc, h); cordon('ala-media', P(x, v.inf0, yw), P(x, v.inf0, h > 0 ? y1 : y0), u, ab, w.aw); cordon('ala-media', P(x, v.inf0 + v.tf, v.xo + h * (p.tw / 2 + p.r)), P(x, v.inf0 + v.tf, h > 0 ? y1 : y0), u, J.up, w.aw); if (!ct.alma) continue; const [c0, c1, c2] = ct.alma; cordon('alma', P(x, c0[1], yw), P(x, c2[1], yw), V.mul(J.zc, v.s), ht, w.aw); cordon('cartela-viga', en(c2, yw), en(c1, yw), nv, ht, ca.al); cordon('cartela-ala', en(c0, yw), en(c1, yw), na, ht, ca.al); }
+    for (const h of [-1, 1]) { const yw = v.xo + h * ca.tw / 2, ht = V.mul(J.yc, h); cordon('ala-media', P(x, inf0, yw), P(x, inf0, h > 0 ? y1 : y0), u, ab, w.aw); cordon('ala-media', P(x, inf0 + v.tf, v.xo + h * (p.tw / 2 + p.r)), P(x, inf0 + v.tf, h > 0 ? y1 : y0), u, J.up, w.aw); if (!ct.alma) continue; const [c0, c1, c2] = ct.alma; cordon('alma', P(x, c0[1] + ca.tani * tp, yw), P(x, c2[1] + v.tan * tp, yw), V.mul(J.zc, v.s), ht, w.aw); cordon('cartela-viga', en(c2, yw), en(c1, yw), nv, ht, ca.al); cordon('cartela-ala', en(c0, yw), en(c1, yw), na, ht, ca.al); }
     { const g = ct.ala[1], [y2, y3] = [v.xo - ca.b / 2, v.xo + ca.b / 2]; cordon('punta', en(g, y2), en(g, y3), u, V.mul(u2, -1), w.apu * 0.7); }
     if (ct.ch) for (const h of [-1, 1]) { const B = ct.ch.map(c => en(c, v.xo + h * p.tw / 2)), l = V.mul(J.yc, h * (p.b - p.tw) / 2 * k); chapa('punta', B, l, ['cpun' + i]); for (const [a, b2, s] of [[0, 3, -1], [1, 2, 1]]) { const w2 = V.mul(u, s); cordon('chapa-punta', B[a], B[b2], w2, V.mul(J.yc, h), w.arp); for (const [n, d] of [[B[a], V.mul(nv, -1)], [B[b2], nv]]) cordon('chapa-punta', n, V.add(n, l), w2, d, w.arp); } }
   });
+  for (const x of solidosTesta(r)) if (vista(J.vigas[x.i].b)) { if (x.tipo === 'testa') chapa('testa', x.B, x.h, ['tes' + x.i]); else prisma(x.B, x.h, COL_VIG.tornillo); }
   J.alma.forEach((v, i) => {
     const w = D.w[i], p = v.d.q, a0 = tw2 + (D.wp > 1 || (D.wp && v.s > 0) ? D.wt : 0), lib = hw2 - q.r, x0 = Math.max(v.xo - p.b / 2, -lib), x1 = Math.min(v.xo + p.b / 2, lib), cabe = Math.abs(v.xo) + p.b / 2 <= hw2, r0 = p.tw / 2 + p.r, borde = Math.max(a0, tw2 + D.bst), hay = [D.rs, D.ri], u = V.norm(V.add(V.mul(J.yc, v.s), V.mul(J.up, v.tan)));
     const ini = Math.max(D.rs || D.ri ? borde : a0, cabe ? 0 : q.b / 2 + 2), en = (y, t) => t + v.tan * (y - tw2), quita = [];
@@ -178,7 +179,7 @@ function mallaArticulada(r, m, fuera = new Set()) {
     });
     for (const x of solidosVig(q)) { prisma(x.B, x.h, colorVig(q, x)); if (q === r) chapas.push(x); } for (const c of cordonesVig(q)) if (q === r) cordon(c.tipo, c.p0, c.p1, c.u, c.v, c.a); else prisma([c.p0, V.add(c.p0, V.mul(c.u, c.a * Math.SQRT2 * k)), V.add(c.p0, V.mul(c.v, c.a * Math.SQRT2 * k))], V.sub(c.p1, c.p0), SOLD_3D);
   }
-  if (rig) { for (const { o, a, b, c } of solidosUnion(rig)) prisma([o, V.add(o, a), V.add(V.add(o, a), b), V.add(o, b)], c, CHAPA_3D); for (const v of rig.J.vigas) if (v.ca && vista(v.b)) for (const x of solidosCartela(rig.J, v)) prisma(x.B, x.h, GRIS_3D); }
+  if (rig) { for (const { o, a, b, c } of solidosUnion(rig)) prisma([o, V.add(o, a), V.add(V.add(o, a), b), V.add(o, b)], c, CHAPA_3D); for (const x of solidosTesta(rig)) if (vista(rig.J.vigas[x.i].b)) prisma(x.B, x.h, x.tipo === 'testa' ? CHAPA_3D : COL_VIG.tornillo); for (const v of rig.J.vigas) if (v.ca && vista(v.b)) for (const x of solidosCartela(rig.J, v)) prisma(x.B, x.h, GRIS_3D); }
   J.mira = D.ti === 'cha' ? -caraChapa(J.v[0]) : 0; return { T, A, rot, dirs, barras, cordones, chapas };
 }
 const mallaNudo = (r, m, fuera) => (r.J.pil ? mallaArticulada : r.J.vig ? mallaViguetas : r.J.anc ? mallaAnclaje : r.J.cel ? mallaCelosia : mallaUnion)(r, m, fuera);

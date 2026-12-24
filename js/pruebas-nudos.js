@@ -37,6 +37,9 @@ function pruebasNudos({ ok, cerca, ac }) {
     [m, r] = f(1, uni); cerca(M0(r), q * Lp / 2 * cc + q * cc * cc / 2, 1e-6, 'articulada: la reacción entra excéntrica en el pilar'); [m, r] = f(0, uni, 0); cerca(M0(r), q * L * L / 12, 1e-6, 'entre ejes: qL²/12');
     [m, r] = f(1, { t: 'pun', P, s: 0.01, dir: { t: 'Z-' } }); cerca(M0(r), P * 0.05, 1e-6, 'puntual dentro del nudo: va al pilar con su momento');
   }
+  { // cabeza de pilar con vigas inclinadas o de distinta altura: el pilar llega hasta la cara superior de todas, medida en su cara
+    const S2 = n => ac(n.split(' ')[0], n); for (const pil of ['HEB 200', 'HEB 400']) for (const vs of [[0.2], [-0.15], [0.2, 0], [0.1, 0.1], [0, 0, 0.1]]) for (const enr of ['sup', 'eje']) { const m = mod([[[0, 0, 0], T, S2(pil)], ...vs.map((p, i) => [T, S(T, V.add(i < 2 ? V.mul(enAla, i ? -1 : 1) : enAlma, [0, 0, 5 * p])), i % 2 ? IPE : S2('IPE 400')])], {}, 'pilar', enr), J = nudosUnion(m).lista[0]; ok(!!J && todasUnion(J).length === vs.length && todasUnion(J).every(v => J.fin(v.al ? 0 : v.s * J.d.q.h / 2) >= v.sup - 2), `cabeza ${pil}, vigas al ${vs.join(' y ')}, enrase ${enr}: ninguna sobresale del pilar`); }
+  }
   { // con caras o sin ellas, las reacciones equilibran las cargas; y los datos se guardan
     const a = V.norm(enAla), B = V.mul(a, 5), m = mod([[[0, 0, 0], T, HEB], [T, [0, 0, 6], HEB], [B, S(B, T), HEB], [T, S(B, T), IPE]]); m.cambiar(() => { m.cargas.push({ id: m._idCarga(), hip: 2, t: 'nudo', n: m.nudoEn([0, 0, 6]).id, F: [7, 3, -50, 0, 0, 0] }); }); const r = calcularEstructura(m, [{ clave: 'x', nombre: 'x', tipo: 'h', t: [[1, 1], [2, 1]] }]), s = [0, 0, 0]; for (const v of r.casos[0].reac.values()) for (let k = 0; k < 3; k++) s[k] += v[k];
     const pp = m.piezas().reduce((t, z) => t + m.largo(z) * propiedades(z.sec).peso * GRAVEDAD, 0); cerca(s[0], -7, 1e-6, 'equilibrio en X'); cerca(s[2], 50 + pp, 1e-6, 'equilibrio en Z');

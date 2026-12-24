@@ -55,6 +55,11 @@ function salidaBarra(q, d, o, llega) {
   return r;
 }
 
+/* Altura, por el eje de la barra p y en la dirección d, a la que queda la cara exterior de q donde toca a p: t. en(r): la de otro plano de corte en ese mismo sitio */
+function altoEnCara(p, q, d) {
+  const r = salidaBarra(q, d, p.o), c = r && salidaBarra(p, q.d, q.o, q); if (!c || Math.abs(V.dot(q.d, d)) > 0.35) return null; const w = V.add(q.o, V.mul(q.d, c.t)), w0 = V.sub(w, V.mul(d, V.dot(w, d))), en = s => (s.x - V.dot(s.n, w0)) / V.dot(s.n, d); return { t: en(r), en };
+}
+
 /* Todos los encuentros: {ext: Map('idBarra/lado' → {c, p, n}), nudos: Map(id → {pasa: [ids], cortadas: [[id, c]], modo})} */
 function encuentros(m) {
   const k = 'encuentros'; if (m._memo && m._memo.has(k)) return m._memo.get(k);
@@ -77,13 +82,14 @@ function encuentros(m) {
     const ing = !esta && pareja(P); // se cortan por la bisectriz
     if (ing) { const v = V.norm(V.sub(P[0].d, ing[0].d)); pon(P[0], 0, O, v); pon(ing[0], 0, O, v); info.inglete = ing[0].b.id; }
     else if (P.length === 1 && !n.ap.some(Boolean)) { // la que pasa y acaba aquí se prolonga hasta la cara exterior de las que recibe
-      const d = V.mul(P[0].d, -1); let s = null; for (const q of otras.flat()) { const r = salidaBarra(q, d, P[0].o); if (r && (!s || r.t > s.t)) s = r; }
+      const d = V.mul(P[0].d, -1), l = otras.flat().map(q => ({ r: salidaBarra(q, d, P[0].o), h: altoEnCara(P[0], q, d) })).filter(x => x.r); let s = null; for (const { r } of l) if (!s || r.t > s.t + 1e-6 || (r.t > s.t - 1e-6 && Math.abs(V.dot(r.n, d)) < Math.abs(V.dot(s.n, d)) - 1e-6)) s = r; // a igual altura, manda la inclinada
+      if (s && l.some(x => x.h && x.h.en(s) < x.h.t - 1e-3)) { const t = Math.max(...l.map(x => x.h ? x.h.t : x.r.t)); s = { t, n: d, x: t }; } // si con ese corte alguna se queda por encima, corte recto a la altura de la más alta
       if (s && s.t < 0.45 * P[0].L) pon(P[0], -s.t, V.add(O, V.mul(s.n, s.x)), s.n);
     }
     // empalme de dos pilares: en la cara superior de la viga más alta que llega, no en el eje del nudo
     let topes = ing && vert(P) ? [P[0].d[2] < 0 ? P[0] : ing[0]] : P; // barras contra las que se cortan las demás: con empalme o si el pilar se quiebra, solo el tramo de abajo
     if (P.length === 2 && vert(P) && P[0].b.pz !== P[1].b.pz) {
-      const [ar, ab] = P[0].d[2] > 0 ? P : [P[1], P[0]], t = Math.max(0, ...otras.flat().map(q => (salidaBarra(q, ar.d, ar.o) || { t: 0 }).t)); topes = [ab];
+      const [ar, ab] = P[0].d[2] > 0 ? P : [P[1], P[0]], t = Math.max(0, ...otras.flat().map(q => Math.max((salidaBarra(q, ar.d, ar.o) || { t: 0 }).t, (altoEnCara(ab, q, ar.d) || { t: 0 }).t))); topes = [ab];
       if (t > 0 && t < 0.45 * ar.L) { const p = V.add(O, V.mul(ar.d, t)); for (const [q, c] of [[ar, t], [ab, -t]]) ext.set(q.b.id + '/' + q.lado, { c, p, n: ar.d, empalme: true }); info.empalme = t; }
     }
     for (const g of otras) for (const q of g) {

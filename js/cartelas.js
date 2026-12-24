@@ -119,8 +119,8 @@ const PERP_UNION = new Set(['ppan', 'pcar', 'pcha', 'psol', 'psolv', 'pviga', 'p
    A: comprobación de las barras. [{v, eta}] */
 function vigasConCartela(m, R, r, A) {
   const { J } = r, gen = validarUni(m.uni), l = J.vigas.map((v, i) => { if (v.ca) return { v, i, eta: 0 }; const e = etaEnCara(R, v), p = A.barras.find(b => b.pz === v.b.pz), f = p ? p.comp.filter(c => /^(sec|est|vue)$/.test(c.id) && c.eta > 1.0001) : []; return { v, i, viga: e > 1.0001 ? 2 : 1, eta: f.length && e > 1.05 * etaEnCara(R, v, vanoCartela(m, v.b, v.lado) / 2) ? Math.max(e, ...f.map(c => c.eta)) : e }; }), mal = l.filter(q => q.eta > 1.0001); if (mal.length || r.cumple) return mal;
-  const a = Object.keys(m.nudo(J.id).uni || {}).length ? dimensionarUnion(J, esfuerzosUnion(J, R), {}, gen) : r, f = a.comp.filter(c => c.eta > 1.0001 && !PERP_UNION.has(c.id)); if (a.cumple || !f.length) return [];
-  const suyas = l.filter(q => !q.v.ca && ['viga-sup', 'viga-inf', 'sol-sup', 'sol-inf', 'alma-sup', 'alma-inf', 'ala-sup', 'ala-inf', 'solv'].some(z => a.zonas[z + q.i] > 1.0001)); return (suyas.length ? suyas : l.filter(q => !q.v.ca)).map(q => ({ ...q, viga: 0, eta: Math.max(q.eta, ...f.map(c => c.eta)) }));
+  const u = m.nudo(J.id).uni || {}, a = Object.keys(u).length ? dimensionarUnion(J, esfuerzosUnion(J, R), u.ti ? { ti: u.ti } : {}, gen) : r, f = a.comp.filter(c => c.eta > 1.0001 && !PERP_UNION.has(c.id)); if (a.cumple || !f.length) return [];
+  const suyas = l.filter(q => !q.v.ca && ['viga-sup', 'viga-inf', 'sol-sup', 'sol-inf', 'alma-sup', 'alma-inf', 'ala-sup', 'ala-inf', 'solv', 'tes'].some(z => a.zonas[z + q.i] > 1.0001)); return (suyas.length ? suyas : l.filter(q => !q.v.ca)).map(q => ({ ...q, viga: 0, eta: Math.max(q.eta, ...f.map(c => c.eta)) }));
 }
 /* La misma viga en el nudo del otro extremo de su vano, si allí también puede llevar cartela */
 function otroExtremo(m, v) {

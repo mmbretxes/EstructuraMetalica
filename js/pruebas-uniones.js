@@ -88,6 +88,12 @@ function pruebasUniones({ ok, cerca, ac }) {
       if (q === 6 && ny === 2) ok(l.every(([v]) => 1 - v.Mr / v.M < 0.06), 'vano de 3 m al alma de un IPE 200: baja menos de un 6 %, porque el pilar ya gira');
     }
   }
+  { // vigas de distinto canto a los dos lados, soldadas: entre sus alas de abajo, el alma lleva entera la fuerza de la más alta (EN 1993-1-8 5.3(10))
+    const S = n => ac(n.split(' ')[0], n), P = S('HEB 240'), VR = d => 0.9 * d.fy * d.Avz / (Math.sqrt(3) * GM0_AC), k = (a, b, Pa, Pb) => { const x = todo(mod([[1, 3, S(a), Pa], [-1, 3, S(b), Pb]], { pil: P, uni: nada })), A = x.J.vigas.map((v, i) => ({ v, i, F: x.F[0].v[i].M / v.z })).sort((p, q) => q.v.h - p.v.h); return { ...x, A, bt: A.map(q => betaUnion(x.J, x.F[0], q.i)) }; };
+    const x = k('IPE 500', 'IPE 360', 60, 39), [g, p] = x.A; cerca(eta(x.r, 'panel'), g.F / VR(x.J.d), 2e-3, 'panel: la fuerza de la viga alta'); ok(x.bt[0][0] < 0.5 && Math.abs(x.bt[0][1] - 1) < 2e-3, 'β de la viga alta: arriba se compensan, abajo 1'); cerca(x.bt[1][1], Math.min(2, g.F / p.F), 2e-3, 'β de la viga baja');
+    const y = k('IPE 500', 'IPE 360', 60, 4); ok(y.bt.flat().every(b => b <= 2) && eta(y.r, 'panel') <= y.A[0].F / VR(y.J.d) * 1.001, 'viga baja casi sin carga: β no pasa de 2 ni sube el cortante');
+    const z = k('IPE 300', 'IPE 300', 30, 12); cerca(eta(z.r, 'panel'), Math.abs(z.A[0].F - z.A[1].F) / VR(z.J.d), 2e-3, 'mismo canto: la diferencia'); z.A.forEach((q, n) => cerca(z.bt[n][0], Math.min(2, Math.abs(1 - z.A[1 - n].F / q.F)), 2e-3, 'mismo canto: β = |1 − M2/M1|'));
+  }
   { // vista 3D: longitudes de cordón iguales a las del cálculo, chapas en su sitio y nada fuera del recorte
     const I2 = ac('IPE', 'IPE 200'), suma = (M3, t) => M3.cordones.filter(c => c.tipo === t).reduce((s, c) => s + c.l, 0), extremos = (T, d, O) => { let a = 1e9, b = -1e9; for (let i = 0; i < T.length; i += 9) { const v = V.dot(V.sub([T[i], T[i + 1], T[i + 2]], O), d) * 1000; a = Math.min(a, v); b = Math.max(b, v); } return [a, b]; };
     const caso = (pil, H, vig, perp, uni) => { const m = mod(vig, { pil, H, uni }); m.cambiar(() => { for (const [s, sec, P] of perp) { const n = m.crearNudo([0, 2 * s, 3]).id; m.crearBarra(2, n, sec); m.cargas.push({ id: 30 + s, hip: 2, t: 'nudo', n, F: [0, 0, -P, 0, 0, 0] }); } }); const { r } = todo(m); return { m, r, g: mallaUnion(r, m) }; };

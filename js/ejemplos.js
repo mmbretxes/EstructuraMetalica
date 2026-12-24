@@ -122,3 +122,6 @@ function ejemploNaveCercha(doble, S = {}, ats = doble ? [4, 8] : [2, 4, 6, 8, 10
   });
   return m;
 }
+
+/* La nave de 25 m, con las vigas y sus cartelas atornilladas a los pilares con chapa de testa */
+function ejemploNaveTesta() { const m = ejemploNaveCartelas(); m.cambiar(() => { m.nombre = 'Nave a dos aguas de 25 m con cartelas y chapa de testa'; m.uni = validarUni({ ...m.uni, rig: 'tes' }); }); return m; }

@@ -31,7 +31,7 @@ function menuNudo(id, x, y) {
     ...Object.entries(APOYOS).map(([k, a]) => ({ t: nombreTipo(k, uno ? ns[0].ej : null), on: t === k, f: () => hacer(() => ns.forEach(n => { n.ap = [...a.gdl]; })) })),
     ...menuEje(ns),
     ...(ns.some(n => encuentros(M).nudos.has(n.id)) ? [{ sep: 1 }, { titulo: 'Encuentro de barras' }, ...opcionesUnion(ns).map(([k, t]) => ({ t, on: comun(ns, n => n.un || '') === k, f: () => ponerUnion(ns, k) }))] : []),
-    ...(ns.some(n => geoNudo(n.id)) ? [{ sep: 1 }, { t: uno ? 'Editar la unión soldada…' : 'Editar las uniones soldadas…', f: () => abrirUnion(ns.map(n => n.id)) }, ...(ns.some(n => geoUnion(n.id)) && ns.some(n => geoCel(n.id)) ? [{ t: uno ? 'Editar el nudo de cercha…' : 'Editar los nudos de cercha…', f: () => abrirUnion(ns.map(n => n.id), true) }] : [])] : []),
+    ...(ns.some(n => geoNudo(n.id)) ? [{ sep: 1 }, { t: uno ? 'Editar la unión…' : 'Editar las uniones…', f: () => abrirUnion(ns.map(n => n.id)) }, ...(ns.some(n => geoUnion(n.id)) && ns.some(n => geoCel(n.id)) ? [{ t: uno ? 'Editar el nudo de cercha…' : 'Editar los nudos de cercha…', f: () => abrirUnion(ns.map(n => n.id), true) }] : [])] : []),
     ...(ns.some(n => geoArt(n.id)) ? [{ sep: 1 }, { t: uno ? 'Editar sus vigas articuladas al pilar…' : 'Editar las vigas articuladas a pilares…', f: () => abrirViguetas(ns.map(n => n.id), 'art') }] : []),
     ...(ns.some(n => geoVig(n.id)) ? [{ sep: 1 }, { t: uno ? 'Editar la unión de sus viguetas…' : 'Editar las uniones de las viguetas…', f: () => abrirViguetas(ns.map(n => n.id)) }] : []),
     ...(ns.some(n => geoAnc(n.id)) ? [{ t: 'Editar los anclajes de los tirantes…', f: () => abrirAnclajes(ns.map(n => n.id)) }] : []),
