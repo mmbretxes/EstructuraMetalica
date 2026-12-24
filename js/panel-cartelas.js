@@ -7,14 +7,14 @@ const vigasEditadas = () => une.ids.flatMap(i => (geoUnion(i) || { vigas: [] }).
 function ponerCartelas(l, f) { recalculando(() => hacer(() => l.forEach(({ b, lado }) => { const B = M.barra(b), k = lado ? 'caj' : 'cai', c = validarCartela(f(B[k] ? { ...B[k] } : null)); if (c) B[k] = c; else delete B[k]; }))); }
 const CAJAS_CART = [['l', 'Largo', 'L'], ['h', 'Alto', 'h'], ['tw', 'Alma', 'tw'], ['tf', 'Ala', 'tf']];
 function bloqueCartela(l, titulo, clave) {
-  const cs = l.map(q => cartelaDe(q.v.b, q.lado)), hay = comun(cs, c => c ? 1 : 0), con = cs.filter(Boolean), k = (l.find(q => q.v.ca) || { v: {} }).v.ca, dat = (c, t) => `data-uc="${c}" data-uv="${clave}" data-k="uc${c}${clave}"${t ? ` aria-label="${t} de la cartela, ${titulo}"` : ''}`;
+  const cs = l.map(q => q.v.cart || cartelaDe(q.v.b, q.lado)) /* v.cart: la de las dos vigas de un empalme */, hay = comun(cs, c => c ? 1 : 0), con = cs.filter(Boolean), k = (l.find(q => q.v.ca) || { v: {} }).v.ca, dat = (c, t) => `data-uc="${c}" data-uv="${clave}" data-k="uc${c}${clave}"${t ? ` aria-label="${t} de la cartela, ${titulo}"` : ''}`;
   let H = campo(titulo, `<select ${dat('s')}>${hay === null ? '<option value="*" selected>Unas sí y otras no</option>' : ''}${opc([[0, 'Sin cartela'], [1, 'Con cartela']], hay ?? '')}</select>`); if (!con.length || !k) return H;
   H += `<div class="tres cuatro">${CAJAS_CART.map(([c, t, m]) => { const x = comun(con, q => q[c] ?? null), auto = comun(l.filter(q => q.v.ca), q => q.v.ca[m]); return `<label class="campo cota"><span>${t} (mm)</span><input ${dat(c)} inputmode="decimal" value="${x === null ? '' : fmt(x, 1)}" placeholder="${auto === null ? 'varios' : fmt(auto, 1)}"></label>`; }).join('')}</div>`;
-  return H + (l.length === 1 ? `<p class="sv">Ángulo con la viga: ${fix(Math.atan(k.tan) * 180 / Math.PI, 0)}°. Su alma va soldada a la viga y a su ala con cordones de garganta ${fmt(k.al, 1)} mm por las dos caras.</p>` : '');
+  return H + (l.length === 1 || (une.ids.length === 1 && l[0].v.cart) ? `<p class="sv">Ángulo con la viga: ${fix(Math.atan(k.tan) * 180 / Math.PI, 0)}°. Su alma va soldada a la viga y a su ala con cordones de garganta ${fmt(k.al, 1)} mm por las dos caras.</p>` : '');
 }
 function bloquesCartela(uno) {
-  const l = vigasEditadas(), algo = l.some(q => q.v.ca); let H = uno ? l.map(q => bloqueCartela([q], `Bajo ${q.v.nombre}`, claveCart(q))).join('') : bloqueCartela(l, 'En todas', '*');
-  return H + (algo ? '<p class="sv">El largo se mide desde la cara del pilar, y el alto es lo que baja por debajo de la viga. Mismo acero y mismo ancho que la viga. El cálculo cuenta con que ese tramo es más rígido, y se repite al cambiarla. Su peso no se suma.</p>' : '');
+  const l = vigasEditadas(), algo = l.some(q => q.v.ca), emp = une.ids.filter(i => geoUnion(i).emp).length, desde = !emp ? 'la cara del pilar' : emp === une.ids.length ? 'el corte entre las dos vigas' : 'la cara del pilar o el corte entre las dos vigas'; let H = uno && emp ? bloqueCartela(l, 'En las dos', '*') : uno ? l.map(q => bloqueCartela([q], `Bajo ${q.v.nombre}`, claveCart(q))).join('') : bloqueCartela(l, 'En todas', '*');
+  return H + (algo ? `<p class="sv">El largo se mide desde ${desde}, y el alto es lo que baja por debajo de la viga. Mismo acero y mismo ancho que la viga. El cálculo cuenta con que ese tramo es más rígido, y se repite al cambiarla. Su peso no se suma.</p>` : '');
 }
 function editarCartela(n) {
   const k = n.dataset.uc, x = n.value.trim(), l = vigasEditadas().filter(q => n.dataset.uv === '*' || claveCart(q) === n.dataset.uv); if (x === '*') return; une.error = '';
@@ -30,7 +30,7 @@ function copiarUnion(J) {
     for (const w of Q.vigas) { const s = firmaViga(w), v = libres.filter(q => firmaViga(q) === s).sort((a, b) => V.dot(dir(J, b), dir(Q, w)) - V.dot(dir(J, a), dir(Q, w)))[0]; if (!v) continue; libres.splice(libres.indexOf(v), 1); const c = cartelaDe(v.b, v.lado), B = M.barra(w.b.id), k = w.lado ? 'caj' : 'cai'; if (c) B[k] = { ...c }; else delete B[k]; }
   })));
 }
-/* Cartelas puestas en extremos donde no cuentan, porque la viga ya no llega al ala de un pilar */
+/* Cartelas puestas en extremos donde no cuentan, porque la viga ya no llega al ala de un pilar ni a otra viga que la continúe */
 function cartelasSueltas() {
   if (!M.barras.some(b => b.cai || b.caj)) return []; const van = new Set(nudosUnion(M).lista.flatMap(J => J.vigas.filter(v => v.ca).map(v => v.b.id + '-' + v.lado))); return M.barras.flatMap(b => [0, 1].filter(l => cartelaDe(b, l) && !van.has(b.id + '-' + l)).map(lado => ({ b: b.id, lado })));
 }
@@ -62,7 +62,7 @@ function textoExtremos(ext) {
   return [...g].map(([k, b]) => `${k} bajo ${yLista([...b].map(([n, l]) => `${n} (en ${yLista(l)})`))}`).join('; ');
 }
 function textoSug(id, v) {
-  const mias = [...new Set(v.ext.filter(e => e.id === id).map(e => e.v.nombre))], una = v.ext.length === 1, n = mias.length > 1, ini = v.viga ? `${yLista(mias)} no ${n ? 'cumplen' : 'cumple'}${v.viga > 1 ? ' junto al pilar' : `, con ${n ? 'sus momentos mayores' : 'su momento mayor'} junto al pilar`}` : 'Esta unión no cumple ni con los refuerzos automáticos';
+  const junto = (geoUnion(id) || {}).emp ? 'junto a la unión' : 'junto al pilar', mias = [...new Set(v.ext.filter(e => e.id === id).map(e => e.v.nombre))], una = v.ext.length === 1, n = mias.length > 1, ini = v.viga ? `${yLista(mias)} no ${n ? 'cumplen' : 'cumple'}${v.viga > 1 ? ' ' + junto : `, con ${n ? 'sus momentos mayores' : 'su momento mayor'} ${junto}`}` : 'Esta unión no cumple ni con los refuerzos automáticos';
   if (v.bien) return `<p><b>${ini} (${pctAcero(v.antes)} %).</b> Con ${una ? 'una cartela' : `${v.ext.length} cartelas`} de ${textoExtremos(v.ext)} ${v.ext.length > 1 ? 'cumplirían' : 'cumpliría'} ${yLista([...new Set(v.ext.map(e => e.v.nombre)), v.ext.length > 1 ? 'sus nudos' : 'su nudo'])}, con un máximo del ${pctAcero(v.despues)} %.</p><button type="button" class="pri" data-sugap="${id}">${una ? 'Poner la cartela' : `Poner las ${v.ext.length} cartelas`}</button>`;
   return `<p><b>${ini} (${pctAcero(v.antes)} %)</b>, y una cartela no basta. Con las de ${textoExtremos(v.ext)}:</p><ul>${motivosSug(v).map(t => `<li>${esc(t)}</li>`).join('')}</ul>`;
 }

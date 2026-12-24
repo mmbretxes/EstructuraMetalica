@@ -1,12 +1,13 @@
 /* Unión atornillada con chapa de testa: la viga, con o sin cartela, se suelda en taller a una chapa, y esta se atornilla al ala del pilar.
    Método de los componentes (EN 1993-1-8 6.2.4 a 6.2.7 y 6.3), contrastado con los ejemplos de SCI P398. Es para las vigas que llegan a las alas, J.vigas; las del alma siguen soldadas.
    Cada fila tiene dos tornillos. Las de arriba (up) dan la tracción cuando el momento tira de arriba y las de abajo (dn) cuando tira de abajo; la compresión va por el centro del ala contraria.
+   Una cumbrera o un empalme (J.emp) es el lado de la viga por partida doble: dos chapas iguales, una contra otra, sin pilar (6.2.7.2(10); SCI P398, 4.4).
    D.te guarda la chapa de cada viga. Alturas t en los ejes del nudo, como en uniones.js. Unidades: N, mm y MPa */
 'use strict';
 const TIPOS_RIG = { sol: 'Soldada', tes: 'Atornillada con chapa de testa' }, PROL_TES = { no: 'Enrasada con la viga', sup: 'Sobresale por arriba', inf: 'Sobresale por abajo', dos: 'Sobresale por los dos lados' };
 /* td y tc: diámetro y clase; n1 y n2: filas entre las alas, junto a la de arriba y a la de abajo; tg y ta: grosor y ancho de la chapa; ts y tv: separación horizontal y vertical entre tornillos; px: si sobresale */
 const RANGO_TES = { tg: [8, 60], ta: [60, 600], ts: [40, 400], tv: [30, 400] }, ENTERO_TES = { n1: [1, 6], n2: [1, 6] };
-const tipoRig = (u, gen) => (u && u.ti) || gen.rig || 'sol';
+const tipoRig = (u, gen, J) => (u && u.ti) || (J && J.emp ? gen.emp : gen.rig) || 'sol';
 function validarTesta(u, o) {
   if (TIPOS_RIG[u.ti]) o.ti = u.ti; if (PROL_TES[u.px]) o.px = u.px; if (CLASE_VIG[u.tc]) o.tc = u.tc; if (TOR_VIG[u.td]) o.td = +u.td;
   for (const [k, [a, b]] of Object.entries(ENTERO_TES)) if (Number.isInteger(u[k]) && u[k] >= a && u[k] <= b) o[k] = u[k]; for (const [k, [a, b]] of Object.entries(RANGO_TES)) if (Number.isFinite(u[k]) && u[k] >= a && u[k] <= b) o[k] = u[k];
@@ -42,7 +43,7 @@ function medidasTesta(J, D, i, o, u = {}) {
   const e1 = multiplo(1.5 * d0, 5), sale = a => multiplo(_pie(a) + 4, 5), y1 = r0 + (arr ? e1 : Math.ceil(top + sale(s.af) - r0 - 1e-6)), y0 = y1 - multiplo(y1 - (aba ? filas[filas.length - 1].t - e1 : base - sale(s.afi)), 5), tw = Math.max(p.tw, k ? k.tw : 0);
   const wmin = Math.max(q.tw + 2 * Math.max(q.r, D.wp ? D.wt + 5 : 0) + 1.86 * d, tw + 2 * (_pie(s.aw) + 1.1 * d), 2.4 * d0), w = u.ts || multiplo(wmin, 10), ba = Math.max(p.b, k ? k.b : 0), b = u.ta || multiplo(Math.max(ba, w + 2.4 * d0, Math.min(w + 3 * d0, q.b)), 10);
   const ps = filas.slice(1).map((f, n) => filas[n].t - f.t);
-  return { d, d0, cl, tp, S, b, w, wmin, y0, y1, e1, filas, cabe, notas, p: Math.min(...ps, 1e9), ep: (b - w) / 2, ec: (q.b - w) / 2, T1, B1, m0, ba, px: arr && aba ? 'dos' : arr ? 'sup' : aba ? 'inf' : 'no', n1: filas.filter(f => f.up && !f.ext).length, n2: filas.filter(f => f.dn && !f.ext).length, Ft: traccionTor(d, cl, Math.min(tp, q.tf), Math.min(S.fu, J.d.fu)), top, base, pide: [u.n1 || 0, u.n2 || 0], una: filas.some(f => f.up && f.dn), sube, baja, memo: {} };
+  return { d, d0, cl, tp, S, b, w, wmin, y0, y1, e1, filas, cabe, notas, p: Math.min(...ps, 1e9), ep: (b - w) / 2, ec: ((J.emp ? b : q.b) - w) / 2, T1, B1, m0, ba, px: arr && aba ? 'dos' : arr ? 'sup' : aba ? 'inf' : 'no', n1: filas.filter(f => f.up && !f.ext).length, n2: filas.filter(f => f.dn && !f.ext).length, Ft: J.emp ? traccionTor(d, cl, tp, S.fu) : traccionTor(d, cl, Math.min(tp, q.tf), Math.min(S.fu, J.d.fu)), top, base, pide: [u.n1 || 0, u.n2 || 0], una: filas.some(f => f.up && f.dn), sube, baja, memo: {} };
 }
 /* Reparto a 45° de la compresión por la chapa: tp por dentro y, por fuera, lo que sobresalga de la soldadura */
 const repartoChapa = (P, a, af) => P.tp + Math.max(0, Math.min(P.tp, (a ? P.base - P.y0 : P.y1 - P.top) - _pie(af)));
@@ -93,7 +94,7 @@ function gruposTesta(J, D, i, P, a) {
     const bajo = v.ca && f.t < P.m0, w = Math.max(p.tw * !bajo, bajo ? v.ca.tw : 0); return { t: f.t, ext: f.f.ext, o: f === den[0] ? apoyo(f, a === 1) : 1e9, i: dos && f === den[den.length - 1] ? apoyo(f, 1) : 1e9, e1: 1e9, e2: 1e9, tw: w, m: Math.max(5, (P.w - w) / 2 - 0.8 * _pie(s.aw)), corte: j > 0 && (f.f.ext || L[j - 1].f.ext || (v.ca && (L[j - 1].t < P.m0) !== bajo)) };
   });
   const suma = (F, j, k, m, e) => { let cp = 0, nc = 0; for (let x = j; x <= k; x++) { const r = parteTes(F, x, j, k, m, e); cp += r.cp; nc += r.nc; } return [Math.min(cp, nc), nc]; }, menor = (x, y) => y.R < x.R ? y : x;
-  const pilar = (j, k) => { const [l1, l2] = suma(C, j, k, mc, P.ec), T = casquilloT(q.tf, f0, mc, emin, l1, l2, (k - j + 1) * Ft2, P.d); return { R: T.R, c: T.modo === 3 ? 'bt' : 'fc', modo: T.modo, l: T.l, junto: j === k && C[j].junto }; };
+  const pilar = J.emp ? () => ({ R: 1e18, junto: true }) /* enfrente hay otra chapa igual, que resiste lo mismo */ : (j, k) => { const [l1, l2] = suma(C, j, k, mc, P.ec), T = casquilloT(q.tf, f0, mc, emin, l1, l2, (k - j + 1) * Ft2, P.d); return { R: T.R, c: T.modo === 3 ? 'bt' : 'fc', modo: T.modo, l: T.l, junto: j === k && C[j].junto }; };
   const chapa = (j, k) => {
     if (E[j].ext) { const ab = L[j].t < P.base, mx = Math.max(5, (ab ? P.base - L[j].t : L[j].t - P.top) - 0.8 * _pie(ab ? s.afi : s.af)), ex = P.e1, e = P.ep, cp = Math.min(2 * Math.PI * mx, Math.PI * mx + P.w, Math.PI * mx + 2 * e), nc = Math.min(4 * mx + 1.25 * ex, e + 2 * mx + 0.625 * ex, P.b / 2, P.w / 2 + 2 * mx + 0.625 * ex), T = casquilloT(P.tp, fp, mx, ex, Math.min(cp, nc), nc, Ft2, P.d); E[j].lx = Math.min(cp, nc); E[j].m = mx; return { R: T.R, c: T.modo === 3 ? 'bt' : 'ep', modo: T.modo }; }
     const m = E[j].m, [l1, l2] = suma(E, j, k, m, P.ep), T = casquilloT(P.tp, fp, m, emin, l1, l2, (k - j + 1) * Ft2, P.d); return menor({ R: T.R, c: T.modo === 3 ? 'bt' : 'ep', modo: T.modo }, { R: T.l * E[j].tw * fb, c: 'wb' });
@@ -120,7 +121,7 @@ function repartoTesta(J, D, i, P, f, bt) {
 }
 /* Cortante: los tornillos que no hacen falta para la tracción, enteros, y 0,4/1,4 de los otros (6.2.2(2)), cada uno con la menor de sus resistencias a cortante y a aplastamiento */
 function cortanteTesta(J, P, v, l) {
-  const q = J.d.q, F = P.filas, n = F.length, p1 = P.p, fin = Math.min(J.fin(v.s * q.h / 2) - F[0].t, F[n - 1].t - J.ini(v.s * q.h / 2)), e1 = Math.min(P.y1 - F[0].t, F[n - 1].t - P.y0), un = P.un || (P.un = Math.min(fvVig(P.d, P.cl), aplastaVig(P.d, P.tp, P.S.fu, P.cl, e1, p1, P.ep, P.w), aplastaVig(P.d, q.tf, J.d.fu, P.cl, Math.max(0, fin), p1, P.ec, P.w))), tr = new Set(l.filter(x => x[1] > 1).map(x => x[0])).size;
+  const q = J.d.q, F = P.filas, n = F.length, p1 = P.p, fin = Math.min(J.fin(v.s * q.h / 2) - F[0].t, F[n - 1].t - J.ini(v.s * q.h / 2)), e1 = Math.min(P.y1 - F[0].t, F[n - 1].t - P.y0), un = P.un || (P.un = Math.min(fvVig(P.d, P.cl), aplastaVig(P.d, P.tp, P.S.fu, P.cl, e1, p1, P.ep, P.w), J.emp ? 1e18 : aplastaVig(P.d, q.tf, J.d.fu, P.cl, Math.max(0, fin), p1, P.ec, P.w))), tr = new Set(l.filter(x => x[1] > 1).map(x => x[0])).size;
   return { R: Math.max(1, 2 * un * (n - tr + 0.4 / 1.4 * tr)), tr, n, un };
 }
 /* Tracción que pasa a la pareja de chapas de continuidad del ala a, la mayor de dos reglas (SCI P398, paso 6A): lo que no cabe en el alma del pilar, y lo que llega a la chapa al doblarse el ala entre el alma y ella */
@@ -133,7 +134,7 @@ function chapaTraccion(J, D, i, P, rep, a, bt) {
 function rigidezTesta(J, D, i, P, f, bt, lim, k1b, k2) {
   const v = J.vigas[i], q = J.d.q, a = f.M >= 0 ? 0 : 1, Q = filasTesta(J, D, i, P, a, bt), br = a ? v.sup - v.tf / 2 - v.te : v.te - v.inf - v.tfi / 2, tope = lim.reduce((x, y) => y[1] < x[1] ? y : x), max = Math.max(0, tope[1] + f.N); let S = 0, M = 0;
   for (const r of Q.L) { const x = Math.min(r.F, max - S); if (x <= 0) break; S += x; M += x * r.h; } const manda = Q.S > max ? tope[0] : Q.L.length ? NOMBRE_TES[Q.L[0].c].replace(/^(el|la|los) /, '') : 'sin filas a tracción';
-  const Lb = P.tp + q.tf + 1.07 * P.d, k10 = 1.6 * TOR_VIG[P.d] / Lb, tt = almaTraccion(J, D), kr = Q.L.map(r => ({ h: r.h, k: 1 / (D.bs / (0.7 * r.lc * tt) + Q.mc ** 3 / (0.9 * r.lc * q.tf ** 3) + r.mp ** 3 / (0.9 * r.lp * P.tp ** 3) + 1 / k10) })), s1 = kr.reduce((s, r) => s + r.k * r.h, 0), s2 = kr.reduce((s, r) => s + r.k * r.h * r.h, 0), z = s1 ? s2 / s1 : v.z, keq = s1 ? s1 / z : 0, k1 = k1b / z;
+  const Lb = P.tp + (J.emp ? P.tp : q.tf) + 1.07 * P.d, k10 = 1.6 * TOR_VIG[P.d] / Lb, tt = almaTraccion(J, D), kr = Q.L.map(r => ({ h: r.h, k: 1 / (J.emp ? 2 * r.mp ** 3 / (0.9 * r.lp * P.tp ** 3) + 1 / k10 /* las dos chapas y los tornillos (6.3.3.1(5)) */ : D.bs / (0.7 * r.lc * tt) + Q.mc ** 3 / (0.9 * r.lc * q.tf ** 3) + r.mp ** 3 / (0.9 * r.lp * P.tp ** 3) + 1 / k10) })), s1 = kr.reduce((s, r) => s + r.k * r.h, 0), s2 = kr.reduce((s, r) => s + r.k * r.h * r.h, 0), z = s1 ? s2 / s1 : v.z, keq = s1 ? s1 / z : 0, k1 = k1b / z;
   return { MRd: Math.max(1, max > 0 ? M - f.N * br : tope[1] * v.z + f.N * (v.z - br)), /* con más compresión de la que admite el ala, sin tornillos a tracción */ manda, k: [k1, k2, keq], z, Si: keq ? E_AC * z * z / (1 / k1 + 1 / k2 + 1 / keq) : 1 };
 }
 
@@ -144,7 +145,7 @@ const costeTesta = P => 1.57e-5 * P.b * (P.y1 - P.y0) * P.tp + 2 * P.filas.lengt
 const costeRefuerzo = (J, D) => (D.rs + D.ri) * (22 + 3.14e-5 * D.bst * D.hw * D.tr) + D.wp * (45 + 1.57e-5 * D.bs * 1.3 * Math.max(...todasUnion(J).map(v => v.z)) * D.wt) + (D.dg ? 55 : 0);
 /* Casos que pueden decidir la chapa de la viga i. Sin resultados, la mitad de lo que resiste la viga, para dibujar algo parecido a lo que saldrá */
 function casosTesta(J, Fz, i) {
-  const v = J.vigas[i], L = Fz.map(c => ({ f: c.v[i], bt: betaUnion(J, c, i), c })); if (!L.length) return [{ f: { N: 0, V: -0.1 * v.d.Avz * v.d.fy, M: 0.5 * v.d.Wply * v.d.fy / GM0_AC }, bt: J.vigas.length > 1 ? [0, 0] : [1, 1] }];
+  const v = J.vigas[i], L = Fz.map(c => ({ f: c.v[i], bt: betaUnion(J, c, i), c })); if (!L.length) return [{ f: { N: 0, V: -0.1 * v.d.Avz * v.d.fy, M: (J.emp ? -0.5 : 0.5) /* un empalme suele tener la tracción abajo */ * v.d.Wply * v.d.fy / GM0_AC }, bt: J.vigas.length > 1 ? [0, 0] : [1, 1] }];
   const zb = v.inf + v.tfi / 2, zt = v.sup - v.tf / 2, S = new Set(), a = Math.abs; for (const g of [x => x.f.M + x.f.N * (v.te - zb), x => (x.f.M + x.f.N * (v.te - zb)) * (4 + x.bt[0]), x => -x.f.M + x.f.N * (zt - v.te), x => (-x.f.M + x.f.N * (zt - v.te)) * (4 + x.bt[1]), x => x.f.N, x => a(x.f.V), x => a(x.f.V) + a(x.f.M) / v.z]) S.add(L.reduce((x, y) => g(y) > g(x) ? y : x)); return [...S];
 }
 /* Lo más que baja la compresión alejando las filas, y si con eso basta para lo que admiten el pilar y la viga, lim = [con la tracción arriba, con la tracción abajo] */
@@ -157,7 +158,7 @@ function buscarTesta(J, D, i, casos, u, max = 1e9) {
   const cumple = P => { let e = P.cabe ? 0 : 5; for (const c of casos) { const r = repartoTesta(J, D, i, P, c.f, c.bt); e = Math.max(e, r.eta, c.lim && (r.a === 0 || r.a === 1) ? -r.T[1 - r.a] / Math.max(1, c.lim[r.a]) : 0, Math.abs(c.f.V) / cortanteTesta(J, P, v, r.l).R); if (!(e <= 9)) return 99; } return e; };
   const vale = P => P.w >= P.wmin - 0.01 && P.ec >= 1.2 * P.d0 - 0.01 && P.ep >= 1.2 * P.d0 - 0.01, base = { cl, px: 'no', n1: 1, n2: 1 }; let ds = u.td ? [u.td] : D_TES.filter(d => vale(nudo({ ...base, d, tp: 20 }, u)) && !nudo({ ...base, d, tp: 20 }, u).notas.some(t => /queda sitio/.test(t))); if (D.dmax && !u.td) { const m = casos.dos ? Math.min(...D.dmax) : D.dmax[i], l = ds.filter(d => agujeroVig(d) <= m); ds = l.length ? l : ds.slice(0, 1); } if (!ds.length) ds = [12]; // sin debilitar de más el ala del pilar con los agujeros
   const estrecha = !u.px && nudo({ ...base, d: ds[0], tp: 20 }, u); if (estrecha && estrecha.w > estrecha.ba) { fijo.up = [0]; fijo.dn = [0]; } // con los tornillos más separados que el ancho del ala, una fila por fuera de ella no trabaja como en el modelo
-  if (J.cara(v.s * J.d.q.h / 2) < Infinity) fijo.up = [0]; if (J.ini(v.s * J.d.q.h / 2) > -Infinity) fijo.dn = [0];
+  if (J.emp && !D.arr && !u.px) fijo.up = [0]; /* por arriba estorbaría a la cubierta o al forjado: solo si no hay otra */ if (J.cara(v.s * J.d.q.h / 2) < Infinity) fijo.up = [0]; if (J.ini(v.s * J.d.q.h / 2) > -Infinity) fijo.dn = [0];
   /* La mejor chapa de un grosor con tornillos de un diámetro. Cada lado por separado, porque sus filas no dependen de las del otro. Si no bastan ni los tornillos solos, no hace falta mirar más */
   const prueba = (d, tp) => {
     const lado = a => {
@@ -185,7 +186,7 @@ function buscarTesta(J, D, i, casos, u, max = 1e9) {
 }
 /* Chapas de todas las vigas de un nudo, en D.te: verdadero si bastan, y null si no las hay por menos de max. Dos vigas iguales, una a cada lado, llevan la misma */
 function ponerTesta(J, D, casos, u, max) {
-  const v = J.vigas, igual = v.length > 1 && !D.dg && firmaViga(v[0]) === firmaViga(v[1]) && JSON.stringify([v[0].ca, 0]) === JSON.stringify([v[1].ca, 0]); if (!igual) { const l = []; for (let i = 0; i < v.length; i++) { const x = buscarTesta(J, D, i, casos[i], u, max); if (!x) return null; if (max) max -= x.k; l.push(x); } D.te = l.map(x => x.P); return l.every(x => x.bien); }
+  const v = J.vigas, igual = J.emp || v.length > 1 && !D.dg && firmaViga(v[0]) === firmaViga(v[1]) && JSON.stringify([v[0].ca, 0]) === JSON.stringify([v[1].ca, 0]); if (!igual) { const l = []; for (let i = 0; i < v.length; i++) { const x = buscarTesta(J, D, i, casos[i], u, max); if (!x) return null; if (max) max -= x.k; l.push(x); } D.te = l.map(x => x.P); return l.every(x => x.bien); }
   const r = buscarTesta(J, D, 0, Object.assign([...casos[0], ...casos[1]], { dos: true }), u, max && max / 2); if (!r) return null; const { d, cl, tp, px, n1, n2 } = r.P; D.te = [r.P, medidasTesta(J, D, 1, { d, cl, tp, px, n1, n2 }, u)]; return r.bien;
 }
 
@@ -220,7 +221,7 @@ function comprobarTesta(J, D, i, P, rep, f, c, bt, pon, zonas) {
 }
 /* Medidas y avisos, que no dependen de la combinación */
 function geometriaTesta(J, D, i, P, pon, avisos) {
-  const v = J.vigas[i], n = v.nombre, d0 = P.d0, F = P.filas, pide = x => x[1] > 0 ? x[2] / x[1] : 99, l = [['al borde de la chapa', P.ep, 1.2 * d0], ['al extremo del pilar', Math.min(P.sube - F[0].t, F[F.length - 1].t - P.baja), 1.2 * d0], ['al borde del ala del pilar', P.ec, 1.2 * d0], ['entre filas', P.p, 2.2 * d0], ['entre los dos de una fila', P.w, P.wmin]].filter(x => x[1] < 1e8).reduce((a, b) => pide(b) > pide(a) ? b : a);
+  const v = J.vigas[i], n = v.nombre, d0 = P.d0, F = P.filas, pide = x => x[1] > 0 ? x[2] / x[1] : 99, l = [['al borde de la chapa', P.ep, 1.2 * d0], ['al extremo del pilar', Math.min(P.sube - F[0].t, F[F.length - 1].t - P.baja), 1.2 * d0], ...(J.emp ? [] : [['al borde del ala del pilar', P.ec, 1.2 * d0]]), ['entre filas', P.p, 2.2 * d0], ['entre los dos de una fila', P.w, P.wmin]].filter(x => x[1] < 1e8).reduce((a, b) => pide(b) > pide(a) ? b : a);
   pon('tgeo', 'Tornillos', 'Distancias de los tornillos', 'EN 1993-1-8 tabla 3.3', Math.min(9, pide(l)), () => `${l[0]}: ${_fx(l[1], 0)} mm ≥ ${_fx(l[2], 0)} mm${l[0].startsWith('entre los') ? ', para que quepan la arandela y la llave' : ''} (${n})`, '');
   if (P.b < P.ba - 0.5) pon('tgeo', 'Tornillos', 'Distancias de los tornillos', 'EN 1993-1-8 tabla 3.3', P.ba / P.b, () => `la chapa, de ${_fx(P.b, 0)} mm, es más estrecha que el ala de la viga, de ${_fx(P.ba, 0)} mm, y no se puede soldar entera (${n})`, '');
   if (!P.cabe) pon('tgeo', 'Tornillos', 'Distancias de los tornillos', 'EN 1993-1-8 tabla 3.3', 9, () => `las filas no caben entre las alas y los refuerzos (${n})`, ''); P.notas.forEach(t => avisos.add(t)); if (P.pide[0] > P.n1 || P.pide[1] > P.n2) avisos.add(`En la chapa de ${n} no caben todas las filas que has puesto: ${P.una ? 'solo cabe una, en medio' : `se quedan en ${P.n1} arriba y ${P.n2} abajo`}.`); if (J.bies) { const h = J.bies(v, [P.y0, P.y1]); if (Math.abs(h.bies) > 3 && Math.abs(v.bies || 0) <= 3) avisos.add(avisoBies(J.nombre, { ...v, ...h }, 'cortar la chapa de testa')); } if (P.w > P.ba && P.filas.some(f => f.ext)) avisos.add(`Los tornillos de ${n} van más separados que el ancho de su ala: las filas de fuera trabajan peor de lo que supone el cálculo.`);
@@ -231,10 +232,10 @@ function geometriaTesta(J, D, i, P, pon, avisos) {
 /* Chapa y tornillos de las vigas de un nudo: prismas {B, h, tipo, i}, en metros */
 function solidosTesta(r) {
   const { J, D } = r, q = J.d.q, L = [], P3 = (x, t, y) => V.add(J.O, V.add(V.add(V.mul(J.zc, x / 1000), V.mul(J.up, t / 1000)), V.mul(J.yc, y / 1000))); if (!D.te) return L;
-  D.te.forEach((P, i) => {
+  D.te.forEach((P, i) => { /* en un empalme, cada tornillo atraviesa las dos chapas: se dibuja una vez */
     const v = J.vigas[i], s = v.s, x0 = q.h / 2, caja = (a, b, y0, y1, t0, t1, tipo) => L.push({ B: [P3(s * a, t0, y0), P3(s * a, t0, y1), P3(s * a, t1, y1), P3(s * a, t1, y0)], h: V.mul(J.zc, s * (b - a) / 1000), tipo, i }); caja(x0, x0 + P.tp, v.xo - P.b / 2, v.xo + P.b / 2, P.y0, P.y1, 'testa');
     const hex = (y, t, a, b, R, m, tipo) => L.push({ B: Array.from({ length: m }, (_, k) => { const w = 2 * Math.PI * k / m; return P3(s * a, t + R * Math.sin(w), y + R * Math.cos(w)); }), h: V.mul(J.zc, s * (b - a) / 1000), tipo, i });
-    for (const f of P.filas) for (const g of [-1, 1]) { const y = v.xo + g * P.w / 2, a = x0 - q.tf, b = x0 + P.tp; hex(y, f.t, b, b + 0.65 * P.d, 0.87 * P.d, 6, 'tornillo'); hex(y, f.t, a - 0.85 * P.d, a, 0.87 * P.d, 6, 'tornillo'); hex(y, f.t, a - 1.2 * P.d, a - 0.85 * P.d, P.d / 2, 8, 'tornillo'); }
+    if (!J.emp || !i) for (const f of P.filas) for (const g of [-1, 1]) { const y = v.xo + g * P.w / 2, a = x0 - (J.emp ? P.tp : q.tf), b = x0 + P.tp; hex(y, f.t, b, b + 0.65 * P.d, 0.87 * P.d, 6, 'tornillo'); hex(y, f.t, a - 0.85 * P.d, a, 0.87 * P.d, 6, 'tornillo'); hex(y, f.t, a - 1.2 * P.d, a - 0.85 * P.d, P.d / 2, 8, 'tornillo'); }
   });
   return L;
 }

@@ -107,6 +107,12 @@ function ejemploNaveCartelas(S = {}, cart = { s: 1, l: 2500, h: 330 }) {
   return m;
 }
 
+/* La misma nave, toda atornillada: vigas a los pilares y cumbreras con chapa de testa y cartela, y las vigas empalmadas a un cuarto de la luz para transportarlas en dos trozos */
+function ejemploNaveAtornillada(S = {}) {
+  const m = ejemploNaveCartelas(S), din = _perfil('IPE', 'IPE 330').perfil; m.cambiar(() => { m.nombre = 'Nave a dos aguas de 25 m de luz, atornillada, con empalmes'; m.uni = validarUni({ ...m.uni, rig: 'tes', emp: 'tes' });
+    for (const b of m.barras) if (b.sec.perfil === din) for (const [k, q] of [['cai', 'i'], ['caj', 'j']]) { const n = m.nudo(b[q]); if (Math.abs(n.x - 12.5) < TOL && !m.nudoEn([n.x, n.y, 0]) /* en los hastiales, la cumbrera va sobre un pilar */) b[k] = { s: 1, l: 900, h: 200 }; if (Math.min(Math.abs(n.x - 6.25), Math.abs(n.x - 18.75)) < TOL) n.emp = 'p' + b.pz; } }); return m;
+}
+
 /* Nave de 12 × 10 m con tres pórticos y cercha a dos aguas apoyada en los pilares. doble: barras de dos angulares; si no, de IPN */
 function ejemploNaveCercha(doble, S = {}, ats = doble ? [4, 8] : [2, 4, 6, 8, 10]) {
   const m = new Modelo(), s = 8, L = 12; S = { ...SECS_NAVE(), pil: _perfil('HEB', 'HEB 200'), cor: _perfil('IPE', 'IPE 140'), ata: _perfil('SHS', '□100×100×4'), tir: _redondo(16), has: _perfil('HEB', 'HEB 120'), hor: _perfil('SHS', '□80×80×4'),

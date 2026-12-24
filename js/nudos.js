@@ -1,6 +1,7 @@
 /* Encuentros en los nudos: qué barra pasa y cuáles se cortan contra ella.
    En cada nudo pasa una sola línea (una barra o dos alineadas) y las demás terminan en su cara. Criterio general M.nud.paso
    ('pilar' o 'viga') y, en cada nudo, n.un: null (general), 'pilar', 'viga', 'b<id>' (pasa la línea de esa barra) o 'ejes' (sin recortar).
+   Si el tramo es corto y por el otro extremo no se corta, el corte puede comerse casi todo; si ni así cabe, el extremo queda sin cortar y apuntado en cortas.
    Cada extremo de barra queda definido por c, distancia en metros del nudo a su final por el eje (negativa si se prolonga), y el plano de corte {p, n} */
 'use strict';
 const NUD_DEF = () => ({ paso: 'pilar', calc: 1, enr: 'sup' }); // calc: 1 luces entre caras, con el nudo rígido; 0 entre ejes
@@ -63,7 +64,7 @@ function altoEnCara(p, q, d) {
 /* Todos los encuentros: {ext: Map('idBarra/lado' → {c, p, n}), nudos: Map(id → {pasa: [ids], cortadas: [[id, c]], modo})} */
 function encuentros(m) {
   const k = 'encuentros'; if (m._memo && m._memo.has(k)) return m._memo.get(k);
-  const pilares = tramosPilar(m), en = new Map(), ext = new Map(), nudos = new Map(), desf = new Map();
+  const pilares = tramosPilar(m), en = new Map(), ext = new Map(), nudos = new Map(), desf = new Map(), largos = [];
   for (const b of m.barras) {
     if (esTirante(b.sec)) continue; const A = m.pos(b.i), B = m.pos(b.j), L = V.len(V.sub(B, A)); if (L < TOL) continue; const e = ejesLocales(A, B, b.giro);
     for (const [id, lado, d] of [[b.i, 0, e.x], [b.j, 1, V.mul(e.x, -1)]]) { if (!en.has(id)) en.set(id, []); en.get(id).push({ b, e, L, lado, d }); }
@@ -76,9 +77,9 @@ function encuentros(m) {
     const alto = q => { const p = propiedades(q.b.sec); return Math.max(p.b, p.h); }, vert = g => Math.abs(g[0].d[2]) > 0.8 && (n.un === 'pilar' || g.some(q => pilares.has(q.b.id))), esta = un[0] === 'b' && lineas.find(g => g.some(q => 'b' + q.b.id === un));
     // cumbreras y quiebros: dos barras iguales que se encuentran casi de frente cuentan como una línea que pasa
     const pareja = p => p.length === 1 && lineas.find(g => g !== p && g.length === 1 && vert(g) === vert(p) && V.dot(g[0].d, p[0].d) < -0.5 && JSON.stringify(g[0].b.sec) === JSON.stringify(p[0].b.sec));
-    const modo = un[0] === 'b' ? m.nud.paso : un, nota = g => [g === esta ? 1 : 0, modo === 'pilar' ? +vert(g) : +!vert(g), pareja(g) ? 2 : g.length, Math.max(...g.map(alto)), -Math.min(...g.map(q => q.b.id))];
+    const modo = un[0] === 'b' ? m.nud.paso : un, nota = g => [g === esta ? 1 : 0, modo === 'pilar' ? +vert(g) : +!vert(g), pareja(g) ? 2 : g.length, Math.max(...g.map(alto)), +g.some(q => n.emp === 'p' + q.b.pz) /* entre iguales, la que el usuario ha empalmado ahí */, -Math.min(...g.map(q => q.b.id))];
     lineas.sort((a, b) => { const x = nota(a), y = nota(b); for (let i = 0; i < x.length; i++) if (Math.abs(x[i] - y[i]) > 1e-9) return y[i] - x[i]; return 0; });
-    const P = lineas[0], otras = lineas.slice(1), info = { pasa: P.map(q => q.b.id), cortadas: [], modo: un }, pon = (q, c, p, v) => ext.set(q.b.id + '/' + q.lado, { c, p, n: v });
+    const P = lineas[0], otras = lineas.slice(1), info = { pasa: P.map(q => q.b.id), cortadas: [], cortas: [], modo: un }, pon = (q, c, p, v) => ext.set(q.b.id + '/' + q.lado, { c, p, n: v });
     const ing = !esta && pareja(P); // se cortan por la bisectriz
     if (ing) { const v = V.norm(V.sub(P[0].d, ing[0].d)); pon(P[0], 0, O, v); pon(ing[0], 0, O, v); info.inglete = ing[0].b.id; }
     else if (P.length === 1 && !n.ap.some(Boolean)) { // la que pasa y acaba aquí se prolonga hasta la cara exterior de las que recibe
@@ -94,10 +95,12 @@ function encuentros(m) {
     }
     for (const g of otras) for (const q of g) {
       if (ing && q === ing[0]) continue; let s = null; for (const p of topes) { const r = salidaBarra(p, q.d, q.o, q); if (r && (!s || r.t > s.t)) s = r; }
-      if (!s || s.t > 0.45 * q.L) continue; pon(q, s.t, V.add(O, V.mul(s.n, s.x)), s.n); info.cortadas.push([q.b.id, s.t]);
+      if (!s) continue; const corta = () => { pon(q, s.t, V.add(O, V.mul(s.n, s.x)), s.n); info.cortadas.push([q.b.id, s.t]); }; if (s.t > 0.45 * q.L) largos.push({ q, t: s.t, info, corta }); else corta();
     }
     nudos.set(n.id, info);
   }
+  // cortes de más de 0,45 veces el tramo: solo si por el otro extremo no se corta
+  for (const { q, t, info, corta } of largos) { if (t < 0.9 * q.L && !ext.has(q.b.id + '/' + (1 - q.lado)) && !largos.some(x => x.q !== q && x.q.b === q.b)) corta(); else info.cortas.push(q.b.id); }
   const R = { ext, nudos, desf, cercha, pilares }; if (m._memo) m._memo.set(k, R); return R;
 }
 const corteDe = (m, b, lado) => encuentros(m).ext.get(b.id + '/' + lado) || null;
@@ -106,7 +109,7 @@ const enraseDe = (m, b) => b.enr || (encuentros(m).cercha.has(b.pz) ? 'eje' : m.
 /* Brazos rígidos de un tramo para el cálculo: [en el inicio, en el final]. Un empalme no es un corte: el pilar sigue. Las vigas articuladas a un pilar lo llevan aunque se calcule entre ejes: su articulación está en la cara, y el pilar recibe ese momento */
 function brazos(m, b) {
   const en = encuentros(m), aPilar = l => (l ? b.rj : b.ri) && !en.pilares.has(b.id) && !en.cercha.has(b.pz) && Math.abs(m.pos(b.j)[2] - m.pos(b.i)[2]) <= 0.35 * m.largo(b) && ((en.nudos.get(l ? b.j : b.i) || {}).pasa || []).some(i => en.pilares.has(i));
-  if (esTirante(b.sec)) return [0, 0]; const c = [0, 1].map(l => { const q = corteDe(m, b, l); return q && !q.empalme && (m.nud.calc || aPilar(l) || nudosArticulados(m).hechas.has(b.id + '/' + l)) ? Math.max(0, q.c) : 0; }), L = m.largo(b), t = c[0] + c[1]; return t > 0.5 * L ? c.map(v => v * 0.5 * L / t) : c;
+  if (esTirante(b.sec)) return [0, 0]; const c = [0, 1].map(l => { const q = corteDe(m, b, l); return q && !q.empalme && (m.nud.calc || aPilar(l) || nudosArticulados(m).hechas.has(b.id + '/' + l)) ? Math.max(0, q.c) : 0; }), L = m.largo(b), t = c[0] + c[1], tope = (c[0] && c[1] ? 0.5 : 0.9) * L; return t > tope ? c.map(v => v * tope / t) : c;
 }
 /* Longitud real de una barra completa: de cara a cara, o prolongada en sus extremos */
 function largoReal(m, z) { const a = corteDe(m, z.bs[0], 0), b = corteDe(m, z.bs[z.bs.length - 1], 1); return m.largo(z) - (a ? a.c : 0) - (b ? b.c : 0); }

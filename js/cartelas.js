@@ -1,6 +1,6 @@
 /* Cartelas: cuña soldada bajo una viga, junto al pilar (EN 1993-1-8 6.2.6.7). Un alma y un ala que prolongan las de la viga hacia abajo.
    Se guardan en los extremos de la barra, b.cai y b.caj: {s: 1, l, h, tw, tf}, en mm; lo que falta lo propone el programa.
-   Solo cuentan donde la viga llega al ala de un pilar con una unión de las que se comprueban (nudosUnion). En el cálculo, ese tramo tiene la
+   Solo cuentan donde la viga llega al ala de un pilar con una unión de las que se comprueban, o en una cumbrera o un empalme, igual en las dos vigas (nudosUnion). En el cálculo, ese tramo tiene la
    sección variable, con su centro más bajo que el eje de la viga. Unidades: N, mm y MPa en las comprobaciones; kN y m en el cálculo */
 'use strict';
 const RANGO_CART = { l: [100, 4000], h: [40, 1500], tw: [4, 40], tf: [5, 60] };
@@ -12,15 +12,38 @@ const cartelaDe = (b, lado) => (lado ? b.caj : b.cai) || null;
 function vanoCartela(m, b, lado) {
   const l = m.pieza(b.id).bs; let L = 0; for (let k = l.findIndex(q => q.id === b.id); l[k]; k += lado ? -1 : 1) { L += m.largo(l[k]); if (corteDe(m, l[k], lado ? 0 : 1)) break; } return L;
 }
-/* L: largo desde la cara del pilar; h: lo que baja en esa cara, bajo la viga; tw y tf: alma y ala; al: garganta que une el alma de la cartela */
-function medidasCartela(m, b, lado, c) {
-  const d = datosAcero(b.sec), p = d.q, luz = vanoCartela(m, b, lado) * 1000, esp = min => ESP_UNI.find(t => t >= min - 1e-9) || 40, h = c.h || Math.max(50, Math.round(p.h / 10) * 10), tope = 0.45 * luz;
-  const pide = c.l || Math.min(0.4 * luz, Math.max(multiplo(0.1 * luz, 50), multiplo(1.5 * h, 50))), L = Math.min(pide, tope), tan = h / L, k = { L, h, tan, cos: 1 / Math.hypot(1, tan), b: p.b, luz, corta: pide > tope + 1e-6 };
+/* Luz de una viga desde un nudo, en m: hasta el siguiente apoyo, pilar o corte, o hasta su final. Da la rigidez EI/L con la que se compara la de la unión (EN 1993-1-8 5.2.2.5) */
+const luzViga = (m, b, lado) => tramosViga(m, b, lado, true).reduce((s, q) => s + m.largo(q.b), 0);
+/* Nudos que sostienen una viga: con apoyo vertical o con pilar */
+function nudosSosten(m) {
+  const k = 'sosten'; if (m._memo && m._memo.has(k)) return m._memo.get(k); const P = encuentros(m).pilares, S = new Set(m.nudos.filter(n => n.ap[2]).map(n => n.id)); for (const b of m.barras) if (P.has(b.id)) { S.add(b.i); S.add(b.j); } if (m._memo) m._memo.set(k, S); return S;
+}
+/* Tramos de una viga desde un nudo hasta el primer sostén, o hasta donde se corta o acaba: [{b, id}], con el nudo en que termina cada uno.
+   sigue: si acaba en otra viga que la continúa sin articular (un empalme, una cumbrera, un quiebro), sigue por ella */
+function tramosViga(m, b, lado, sigue) {
+  const S = nudosSosten(m), R = [], hechos = new Set(); let l = lado; while (b && !hechos.has(b.id)) {
+    hechos.add(b.id); const id = l ? b.i : b.j, a = b; R.push({ b, id }); if (S.has(id)) break; b = corteDe(m, a, l ? 0 : 1) ? null : m.barras.find(q => q.pz === a.pz && q !== a && (l ? q.j : q.i) === id) || null; if (b || !sigue) continue;
+    const en = m.barras.filter(q => (q.i === id || q.j === id) && !esTirante(q.sec)), par = parejaEmpalme(m, m.nudo(id), en, encuentros(m).nudos.get(id)); if (!par || !par.includes(a) || par.some(q => q.sec.mat !== a.sec.mat || (q.i === id ? q.ri : q.rj) || Math.abs(m.pos(q.j)[2] - m.pos(q.i)[2]) > 0.8 * m.largo(q))) break; b = par.find(q => q !== a); l = b.i === id ? 0 : 1;
+  } return R;
+}
+/* Sitio para una cartela, en mm. luz: hasta el siguiente apoyo o pilar, o hasta donde la viga se corta o acaba; tope: lo más larga que puede ser, el 45 % de la luz o, si antes hay un empalme de la viga, sin llegar a él, o sin llegar a la suya; emp: su nudo. cara: distancia en m del nudo al principio de la cartela; 0 en un empalme. Entre lo que ocupan los pilares de los dos extremos caben las dos cartelas, o la única que haya.  por: lo que la limita, si no es el 45 % */
+function sitioCartela(m, b, lado, cara = 0) {
+  const T = tramosViga(m, b, lado, false), luz = T.reduce((s, q) => s + m.largo(q.b), 0) * 1000, u = T[T.length - 1], l2 = lado ? 0 : 1, c = corteDe(m, u.b, l2), dos = cara ? parejaEmpalme(m, m.nudo(u.id), m.barras.filter(q => (q.i === u.id || q.j === u.id) && !esTirante(q.sec)), encuentros(m).nudos.get(u.id)) : null, otra = !cara || (c && nudosSosten(m).has(u.id) && !(l2 ? u.b.rj : u.b.ri) && cartelaDe(u.b, l2)) || (dos && dos.includes(u.b) && dos.some(q => cartelaDe(q, q.i === u.id ? 0 : 1)));
+  const libre = Math.max(10, (otra ? 0.45 : 0.9) * (luz - (cara + (c ? Math.max(0, c.c) : 0)) * 1000)), menos = libre < 0.45 * luz - 1e-6; let L = 0, r = { luz, tope: Math.min(0.45 * luz, libre), emp: 0, por: !menos ? '' : !cara ? 'el 45 % de la luz libre' : otra ? `para no tocar la cartela de N${u.id}` : `para no pasar de N${u.id}` };
+  for (const q of T) { L += m.largo(q.b); const o = empalmaA(m.nudo(q.id), b.pz) && m.barras.find(x => x.pz === b.pz && x !== q.b && (lado ? x.j : x.i) === q.id); if (!o) continue; const t = Math.max(10, (L - cara) * 1000 * (cartelaDe(q.b, lado ? 0 : 1) || cartelaDe(o, lado) ? 0.45 : 0.9)); if (t < r.tope) r = { luz, tope: t, emp: q.id, por: '' }; break; } return r;
+}
+const textoCorta = k => `se queda en ${_fx(k.L, 0)} mm, ${k.emp ? `para no llegar al empalme de N${k.emp}` : k.por || 'el 45 % de la luz'}`;
+/* L: largo desde la cara del pilar; h: lo que baja en esa cara, bajo la viga; tw y tf: alma y ala; al: garganta que une el alma de la cartela. abre(h): largo mínimo que propone el programa para que el ala no llegue demasiado inclinada; donde no cabe ese largo, propone una más baja */
+function medidasCartela(m, b, lado, c, { luz, tope, emp, por } = sitioCartela(m, b, lado), abre = () => 0) {
+  const d = datosAcero(b.sec), p = d.q, esp = min => ESP_UNI.find(t => t >= min - 1e-9) || 40, h = c.h || Math.max(50, Math.min(Math.round(p.h / 10), Math.floor(Math.min(c.l || 0.4 * luz, tope) / Math.max(1e-9, abre(1)) / 10 + 1e-9)) * 10);
+  const pide = c.l || Math.min(0.4 * luz, Math.max(multiplo(0.1 * luz, 50), multiplo(1.5 * h, 50), multiplo(abre(h), 50))), L = Math.min(pide, tope), tan = h / L, k = { L, h, tan, cos: 1 / Math.hypot(1, tan), b: p.b, luz, emp, por, corta: pide > tope + 1e-6 };
   k.tf = c.tf || esp(Math.max(p.tf, (p.b - p.tw) / 2 / (10 * d.eps))); k.tw = c.tw || esp(Math.max(p.tw, h / (38 * d.eps))); k.fy = Math.min(d.fy, aceroPl(b.sec.grado, Math.max(k.tf, k.tw)).fy); k.al = Math.max(3, _mm5(0.5 * k.tw)); return k;
 }
-/* Añade a una viga de la unión, v, su cartela: nuevo borde inferior en la cara del pilar, con la inclinación del ala */
-function ponerCartela(m, v, c) {
-  const k = medidasCartela(m, v.b, v.lado, c), h = v.d.q.h; k.zs = v.zs; k.tani = v.tan + k.h / (v.co * v.co * k.L); v.ca = k; v.inf = v.te - (h / 2 + k.h) / v.co; v.tfi = k.tf * Math.hypot(1, k.tani); v.z = v.sup - v.tf / 2 - v.inf - v.tfi / 2;
+/* Largo mínimo de la cartela por cada mm de alto: que su ala no forme más de 45° con la de la viga (EN 1993-1-8 6.2.6.7(3)) y, entre dos vigas, que no se separe más de 30° de la perpendicular a la chapa */
+const largoCartela = (v, emp) => Math.max(1 - v.tan, emp && v.tan < TAN_EMP ? 1 / (v.co * v.co * (TAN_EMP - v.tan)) : 0);
+/* Añade a una viga de la unión, v, su cartela: nuevo borde inferior en la cara del pilar, con la inclinación del ala. tani: con la horizontal del nudo; tan: con la viga, que si la cara no es perpendicular a ella no es h/L */
+function ponerCartela(m, v, c, sitio = sitioCartela(m, v.b, v.lado, v.cara), emp = false) {
+  const k = medidasCartela(m, v.b, v.lado, c, sitio, h => h * largoCartela(v, emp)), h = v.d.q.h; k.zs = v.zs; k.tan = k.h / Math.max(1, k.L + k.h * v.tan); k.cos = 1 / Math.hypot(1, k.tan); k.tani = v.tan + k.h / (v.co * v.co * k.L); v.ca = k; v.inf = v.te - (h / 2 + k.h) / v.co; v.tfi = k.tf * Math.hypot(1, k.tani); v.z = v.sup - v.tf / 2 - v.inf - v.tfi / 2;
 }
 /* Contornos en el plano del nudo, en mm: x desde la cara del pilar hacia la viga, t en vertical. ch: chapas de la punta, de grosor e */
 function contornoCartela(v, e = 0) {
@@ -95,13 +118,13 @@ function esfuerzoA(R, b, lado, c, dist) {
   const l = R.P.dePz.get(b.pz), e0 = l.find(e => e.b.id === b.id), s = lado ? e0.o0 + e0.L0 - dist : e0.o0 + dist, e = l.find(q => s >= q.o0 - 1e-9 && s <= q.o0 + q.L0 + 1e-9) || e0; return esfuerzosEn(e, c.F[e.k], _cargasCaso(e, c), Math.max(0, Math.min(e.L, s - e.o))).map((v, k) => v * (k < 3 ? 1e3 : 1e6));
 }
 /* Lo que añade la cartela a la comprobación de la unión. w: soldaduras de la viga; Rst: chapas en la punta, a los dos lados del alma de la viga */
-function comprobarCartela(v, i, w, fijo, Fz, pon) {
+function comprobarCartela(v, i, w, fijo, Fz, pon, desde = 'del pilar') {
   const k = v.ca, d = v.d, p = d.q, n = v.nombre, G = 'Cartela', f0 = d.fy / GM0_AC, sen = k.tan * k.cos, zv = p.h - p.tf, dw = d.c, bn = (p.b - p.tw) / 2 - Math.ceil((p.r + 2) / 5) * 5, Rala = p.b * p.tf * f0, be = k.tf / sen + 2 * Math.SQRT2 * w.apu + 5 * (p.tf + p.r), om = omegaUnion(1, be * p.tw / d.Avz), lp = 0.932 * Math.sqrt(be * dw * d.fy / (E_AC * p.tw * p.tw)), ro = lp <= 0.72 ? 1 : (lp - 0.2) / (lp * lp);
   const pun = Fz.map(c => { const S = c.v[i].pt, M = S[4] * k.zs, F = Math.sign(-M / zv + S[0] / 2) * Math.min(Math.abs(-M / zv + S[0] / 2), Rala), T = Math.abs(F) * k.tan, sc = Math.abs(S[0]) / d.A + Math.abs(M) * dw / 2 / d.Iy, kw = sc > 0.7 * d.fy ? Math.max(0.1, 1.7 - sc / d.fy) : 1, R0 = om * be * p.tw * f0; return { c, S, F, T, R: F < 0 ? Math.min(kw * R0, om * kw * ro * be * p.tw * d.fy / GM1_AC) : R0 }; });
   w.rp = fijo ?? (pun.some(q => q.T > q.R) ? 1 : 0); w.trp = ESP_UNI.find(t => t >= Math.max(p.tw, bn / (14 * d.eps)) - 1e-9) || 40; w.arp = Math.max(3, _mm5(w.trp * d.fy / GM0_AC / (Math.SQRT2 * w.fwc))); const Rst = w.rp ? 2 * bn * w.trp * f0 : 0;
   for (const { c, S, F, T, R } of pun) {
     const r = resistencia(d, S), ev = Math.max(r.eta, r.vz), T1 = Math.abs(fuerzasAlas(v, c.v[i])[1]), fw = w.fwc;
-    pon('cfin', G, 'La viga sola, donde acaba la cartela', 'EN 1993-1-1 6.2.9', ev, () => `N = ${_ekN(S[0])}, M = ${_ekNm(S[4])} (resiste ${_ekNm(r.MyR)}), V = ${_ekN(Math.abs(S[2]))}, a ${_fx(k.L, 0)} mm del pilar (${n})`, c.nombre, 'cvig' + i);
+    pon('cfin', G, 'La viga sola, donde acaba la cartela', 'EN 1993-1-1 6.2.9', ev, () => `N = ${_ekN(S[0])}, M = ${_ekNm(S[4])} (resiste ${_ekNm(r.MyR)}), V = ${_ekN(Math.abs(S[2]))}, a ${_fx(k.L, 0)} mm ${desde} (${n})`, c.nombre, 'cvig' + i);
     if (T > 1) pon('cpun', G, 'Alma de la viga en la punta de la cartela', 'EN 1993-1-8 6.2.6.2', T / (R + Rst), () => `${_ekN(T)} ≤ ${_ekN(R + Rst)}: el ala de la cartela ${F < 0 ? 'empuja' : 'tira de'} la viga al cambiar de dirección (${n}${w.rp ? `; con chapas de ${_fx(w.trp, 0)} mm en la viga, a los dos lados del alma` : ''})`, c.nombre, 'cpun' + i);
     if (Math.abs(F) > 1) pon('cpts', G, 'Soldadura del ala de la cartela en la punta', 'EN 1993-1-8 4.5.3', Math.SQRT2 * Math.abs(F) / (w.apu * w.lfi) / fw, () => `garganta ${_fx(w.apu, 1)} mm: ${_ekN(Math.abs(F))} en ${_fx(w.lfi, 0)} mm de cordón (${n})`, c.nombre, 'cpun' + i);
     if (T1 > 1) pon('csol', G, 'Soldadura del alma de la cartela', 'EN 1993-1-8 4.5.3', Math.sqrt(3) * T1 / (2 * k.al * k.L) / fw, () => `garganta ${_fx(k.al, 1)} mm: ${_ekN(T1)} en 2 cordones de ${_fx(k.L, 0)} mm, contra la viga y contra el ala de la cartela (${n})`, c.nombre, 'calm' + i);
@@ -118,7 +141,7 @@ const PERP_UNION = new Set(['ppan', 'pcar', 'pcha', 'psol', 'psolv', 'pviga', 'p
 /* Vigas de una unión, r, a las que una cartela podría ayudar: no cumplen por el momento que tienen junto al pilar, o no cumple su unión ni con los refuerzos automáticos.
    A: comprobación de las barras. [{v, eta}] */
 function vigasConCartela(m, R, r, A) {
-  const { J } = r, gen = validarUni(m.uni), l = J.vigas.map((v, i) => { if (v.ca) return { v, i, eta: 0 }; const e = etaEnCara(R, v), p = A.barras.find(b => b.pz === v.b.pz), f = p ? p.comp.filter(c => /^(sec|est|vue)$/.test(c.id) && c.eta > 1.0001) : []; return { v, i, viga: e > 1.0001 ? 2 : 1, eta: f.length && e > 1.05 * etaEnCara(R, v, vanoCartela(m, v.b, v.lado) / 2) ? Math.max(e, ...f.map(c => c.eta)) : e }; }), mal = l.filter(q => q.eta > 1.0001); if (mal.length || r.cumple) return mal;
+  const { J } = r; if (J.emp === 'rec') return []; /* en una viga recta no se propone: ahí no es habitual */ const gen = validarUni(m.uni), l = J.vigas.map((v, i) => { if (v.ca) return { v, i, eta: 0 }; const e = etaEnCara(R, v), p = A.barras.find(b => b.pz === v.b.pz), f = p ? p.comp.filter(c => /^(sec|est|vue)$/.test(c.id) && c.eta > 1.0001) : []; const o = J.emp && f.length ? otroExtremo(m, v) : null, otro = o && etaEnCara(R, o.v) > e; /* en una cumbrera, solo si es ahí donde más trabaja la viga: si es en el pilar, la cartela va en el pilar */ return { v, i, viga: e > 1.0001 ? 2 : 1, eta: f.length && !otro && e > 1.05 * etaEnCara(R, v, vanoCartela(m, v.b, v.lado) / 2) ? Math.max(e, ...f.map(c => c.eta)) : e }; }), mal = l.filter(q => q.eta > 1.0001); if (mal.length || r.cumple) return mal;
   const u = m.nudo(J.id).uni || {}, a = Object.keys(u).length ? dimensionarUnion(J, esfuerzosUnion(J, R), u.ti ? { ti: u.ti } : {}, gen) : r, f = a.comp.filter(c => c.eta > 1.0001 && !PERP_UNION.has(c.id)); if (a.cumple || !f.length) return [];
   const suyas = l.filter(q => !q.v.ca && ['viga-sup', 'viga-inf', 'sol-sup', 'sol-inf', 'alma-sup', 'alma-inf', 'ala-sup', 'ala-inf', 'solv', 'tes'].some(z => a.zonas[z + q.i] > 1.0001)); return (suyas.length ? suyas : l.filter(q => !q.v.ca)).map(q => ({ ...q, viga: 0, eta: Math.max(q.eta, ...f.map(c => c.eta)) }));
 }
@@ -132,10 +155,11 @@ const PRUEBAS_CART = [[0.1, 0.5], [0.1, 0.75], [0.1, 1], [0.15, 1], [0.15, 1.25]
 function* buscarCartela(m, R, U, A, id, casos) {
   const r0 = U.lista.find(q => q.id === id), l0 = r0 ? vigasConCartela(m, R, r0, A) : []; if (!l0.length) return null; const antesU = new Map(U.lista.map(q => [q.id, q.eta])), antesA = new Map(A.barras.map(b => [b.pz, b.eta])), antes = Math.max(...l0.map(q => q.eta)), viga = Math.max(...l0.map(q => q.viga)); // 2: la viga falla en la cara del pilar; 1: falla por pandeo o vuelco con su momento mayor ahí; 0: falla la unión
   // ext: extremos con cartela. Empieza por los que fallan en este nudo y crece si, al ponerlas, lo que falla es el otro extremo de la viga u otra viga de los mismos nudos
-  const ext = [], pon = (n, v) => { if (v.ca || ext.length > 11 || ext.some(e => e.b === v.b.id && e.lado === v.lado)) return 0; ext.push({ id: n, b: v.b.id, lado: v.lado, pz: v.b.pz, h: v.d.q.h, luz: vanoCartela(m, v.b, v.lado) * 1000, v }); return 1; }, peor = (e, a) => e > 1.0001 && e > (a || 0) + (a > 1.0001 ? 0.05 : 0) /* lo que ya no cumplía tiene su propia solución: solo cuenta si empeora */;
+  const enNudo = new Map(U.lista.map(q => [q.id, q.J])), ext = [], pon = (n, v) => { if (v.ca || ext.length > 11 || ext.some(e => e.b === v.b.id && e.lado === v.lado)) return 0; const J = enNudo.get(n), vs = J.emp ? J.vigas : [v] /* en un empalme, las dos vigas llevan la misma */, luz = Math.min(...vs.map(w => sitioCartela(m, w.b, w.lado, w.cara).luz)); vs.forEach(w => ext.push({ id: n, b: w.b.id, lado: w.lado, pz: w.b.pz, h: w.d.q.h, luz, v: w })); return 1; }, peor = (e, a) => e > 1.0001 && e > (a || 0) + (a > 1.0001 ? 0.05 : 0) /* lo que ya no cumplía tiene su propia solución: solo cuenta si empeora */;
   l0.forEach(q => pon(id, q.v)); for (const q of l0) { const o = otroExtremo(m, q.v); if (o && etaEnCara(R, o.v) > 1.0001) pon(o.id, o.v); }
   const probar = ([kl, kh]) => {
-    const q = new Modelo(); q.cargar(m.texto()); const med = ext.map(e => { const h = multiplo(kh * e.h, 10), l = Math.floor(Math.min(0.45 * e.luz, Math.max(multiplo(kl * e.luz, 50), multiplo(1.5 * h, 50)))); q.barra(e.b)[e.lado ? 'caj' : 'cai'] = { s: 1, l, h }; return { l, h }; }); q._memo = new Map();
+    const q = new Modelo(); q.cargar(m.texto()); ext.forEach(e => { q.barra(e.b)[e.lado ? 'caj' : 'cai'] = { s: 1 }; }); q._memo = new Map(); const st = ext.map(e => sitioCartela(q, q.barra(e.b), e.lado, e.v.cara).tope); // el sitio que hay con todas las que se van a poner
+    const med = ext.map((e, i) => { const emp = enNudo.get(e.id).emp, tope = emp ? Math.min(...st.filter((_, k) => ext[k].id === e.id)) : st[i], r = largoCartela(e.v, emp), h = Math.max(50, Math.min(multiplo(kh * e.h, 10), Math.floor(tope / r / 10 + 1e-6) * 10)) /* ni más alta de lo que pide el sitio que hay */, l = Math.floor(Math.min(tope, Math.max(multiplo(kl * e.luz, 50), multiplo(1.5 * h, 50), multiplo(r * h, 50))) + 1e-6); q.barra(e.b)[e.lado ? 'caj' : 'cai'] = { s: 1, l, h }; return { l, h, tope }; }); q._memo = new Map();
     let S; try { S = calcularEstructura(q, casos); } catch { return { fallos: [{ t: 'calculo', eta: 9 }], med }; } const V2 = comprobarUniones(q, S), C = contextoAcero(q), nudos = new Set(ext.map(e => e.id)), vigas = new Set(ext.map(e => e.pz)), F = []; let des = 0;
     for (const u of V2.lista) { if (nudos.has(u.id)) des = Math.max(des, u.eta); if (nudos.has(u.id) ? !u.cumple : peor(u.eta, antesU.get(u.id))) F.push(...u.comp.filter(c => c.eta > 1.0001).map(c => ({ t: 'union', id: u.id, suya: nudos.has(u.id), c, eta: c.eta }))); }
     for (const z of q.piezas()) { if (z.sec.mat !== 'acero') continue; const suya = vigas.has(z.pz); if (!suya && !z.bs.some(b => nudos.has(b.i) || nudos.has(b.j)) && F.length) continue; const p = comprobarPieza(C, S, z); if (suya) des = Math.max(des, p.eta); if (suya ? !p.cumple : peor(p.eta, antesA.get(z.pz))) F.push(...p.comp.filter(c => c.eta > 1.0001).map(c => ({ t: 'barra', pz: z.pz, nombre: 'B' + z.id, pilar: p.pilar, suya, c, eta: c.eta, L: p.L / 1000 }))); }

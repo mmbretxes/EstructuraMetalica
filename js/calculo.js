@@ -142,7 +142,7 @@ const _loc = (R, v) => [V.dot(R[0], v), V.dot(R[1], v), V.dot(R[2], v)];
 function cargarHipotesis(P, h) {
   const { m, E, dePz, idx, dof } = P, r = m.resolverHip(h), F = new Float64Array(P.nd), nodal = new Map(), alNudo = (id, f) => { const v = nodal.get(id) || [0, 0, 0, 0, 0, 0]; f.forEach((x, k) => { v[k] += x; }); nodal.set(id, v); };
   for (const e of E) e.cargas.set(h, { segs: [], puntos: [] });
-  const rigido = (e, s, Q) => { const fin = s > e.o0 + e.L0 / 2; alNudo(fin ? e.b.j : e.b.i, [...Q, ...V.cross(V.mul(e.R[0], s - e.o0 - (fin ? e.L0 : 0)), Q)]); }; // carga sobre un brazo: al nudo, con su momento
+  const rigido = (e, s, Q) => { const fin = s > e.o + e.L / 2 /* un brazo puede pasar de medio tramo */; alNudo(fin ? e.b.j : e.b.i, [...Q, ...V.cross(V.mul(e.R[0], s - e.o0 - (fin ? e.L0 : 0)), Q)]); }; // carga sobre un brazo: al nudo, con su momento
   for (const l of r.lin) for (const e of dePz.get(l.z.pz) || []) {
     const q = s => V.add(l.q1, V.mul(V.sub(l.q2, l.q1), (s - l.s0) / (l.s1 - l.s0 || 1)));
     for (const [u, v] of [[e.o0, e.o], [e.o + e.L, e.o0 + e.L0]]) { const a = Math.max(l.s0, u), b = Math.min(l.s1, v); if (b - a > 1e-9) for (const g of [-1 / Math.sqrt(3), 1 / Math.sqrt(3)]) { const s = a + (b - a) * (g + 1) / 2; rigido(e, s, V.mul(q(s), (b - a) / 2)); } }

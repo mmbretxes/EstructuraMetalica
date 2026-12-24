@@ -74,7 +74,7 @@ class Modelo {
     const ids = new Set(), idb = new Set();
     const nudos = d.nudos.map(n => {
       if (ids.has(ent(n.id))) throw new Error(`Nudo N${n.id} repetido en el archivo`); ids.add(n.id);
-      return { id: n.id, x: fin(n.x), y: fin(n.y), z: fin(n.z), ap: Array.from({ length: 6 }, (_, i) => n.ap && n.ap[i] ? 1 : 0), ej: validarEje(n.ej), ...(validarUnion(n.un) ? { un: n.un } : {}), ...(validarUnionNudo(n.uni) ? { uni: validarUnionNudo(n.uni) } : {}), ...(validarCelNudo(n.cel) ? { cel: validarCelNudo(n.cel) } : {}), ...(validarVig(n.vig) ? { vig: validarVig(n.vig) } : {}) };
+      return { id: n.id, x: fin(n.x), y: fin(n.y), z: fin(n.z), ap: Array.from({ length: 6 }, (_, i) => n.ap && n.ap[i] ? 1 : 0), ej: validarEje(n.ej), ...(validarUnion(n.un) ? { un: n.un } : {}), ...(validarUnionNudo(n.uni) ? { uni: validarUnionNudo(n.uni) } : {}), ...(validarCelNudo(n.cel) ? { cel: validarCelNudo(n.cel) } : {}), ...(validarVig(n.vig) ? { vig: validarVig(n.vig) } : {}), ...(n.emp ? { emp: /^p[1-9]\d*$/.test(n.emp) ? n.emp : 1 } : {}) };
     });
     const barras = d.barras.map(b => {
       if (idb.has(ent(b.id))) throw new Error(`Barra B${b.id} repetida en el archivo`); idb.add(b.id);
@@ -143,10 +143,12 @@ class Modelo {
         const q = l.find(q => q !== b && q.i === b.j && !conAnt.has(q.id) && !b.rj && !q.ri && q.giro === b.giro && V.len(V.sub(dir(b), dir(q))) < 1e-3 && JSON.stringify(q.sec) === JSON.stringify(b.sec));
         if (q) { sig.set(b.id, q); conAnt.add(q.id); }
       }
-      l.filter(b => !conAnt.has(b.id)).forEach((b, k) => { if (!k) return; const pz = this.sp++; for (let q = b; q; q = sig.get(q.id)) q.pz = pz; });
+      l.filter(b => !conAnt.has(b.id)).forEach((b, k) => { if (!k) return; const pz = this.sp++; for (let q = b; q; q = sig.get(q.id)) { q.pz = pz; if (q !== b) this._empPz(q.i, pz0, pz); } });
       if (l.some(b => b.pz !== pz0)) this._partes(pz0, orden);
     }
   }
+  /* La barra a cambia de número, a b: el empalme que tenga en el nudo n sigue siendo suyo */
+  _empPz(n, a, b) { const N = this.nudo(n); if (N.emp === 'p' + a) N.emp = 'p' + b; }
   /* Traslada las cargas de la barra pz a las partes en que han quedado sus tramos, dados en orden */
   _partes(pz, orden) {
     const T = orden.reduce((s, b) => s + this.largo(b), 0) || 1, p = []; let x = 0;
@@ -170,7 +172,7 @@ class Modelo {
       const z = b => ejesLocales(this.pos(b.i), this.pos(b.j), b.giro).z; if (V.dot(z(p), z(q)) < 1 - 1e-5) continue;
       const antes = [p, q].map(b => { const z = this.pieza(b.id); return { pz: z.pz, A: this.pos(z.i), B: this.pos(z.j) }; });
       const Q = this.barras.filter(b => b.pz === q.pz); if ((p.j === c) !== (q.i === c)) Q.forEach(b => this.invertir(b));
-      Q.forEach(b => { b.pz = p.pz; b.giro = p.giro; }); n++; this._unirCargas(antes, p.pz);
+      const pq = q.pz; Q.forEach(b => { for (const k of [b.i, b.j]) this._empPz(k, pq, p.pz); b.pz = p.pz; b.giro = p.giro; }); if (empalmaA(this.nudo(c), p.pz)) delete this.nudo(c).emp; n++; /* queda entera también ahí */ this._unirCargas(antes, p.pz);
     }
     if (!n) throw new Error('No hay nada que unir: las barras deben estar alineadas, compartir nudo, tener la misma sección y giro, y no estar articuladas entre sí.');
     return n;
@@ -192,24 +194,27 @@ class Modelo {
     const b = { id: this.sb++, i, j, giro: 0, ri: 0, rj: 0, pz: 0, ...extra, sec: JSON.parse(JSON.stringify(sec)) }; if (!b.pz) b.pz = this.sp++;
     this.barras.push(b); return b;
   }
-  /* Un nudo intermedio de una barra se borra sin romperla. Con las barras se van los nudos que solo servían para ellas */
+  /* Un nudo intermedio de una barra se borra sin romperla. Con las barras se van los nudos que solo servían para ellas; no los de un empalme */
   borrar(nudos, barras) {
-    const antes = this.barras; this.barras = antes.filter(b => !barras.has(b.id));
+    const con = this.nudos.filter(n => n.emp), emp = this.conMemo(() => new Map(con.map(n => [n.id, barrasEmpalme(this, n)]))), antes = this.barras; this.barras = antes.filter(b => !barras.has(b.id));
     nudos.forEach(n => this.quitarIntermedio(n));
     const quedan = this.barras.filter(b => !nudos.has(b.i) && !nudos.has(b.j)), fuera = [...antes.filter(b => barras.has(b.id)), ...this.barras.filter(b => nudos.has(b.i) || nudos.has(b.j))];
     this.barras = quedan; const sobran = new Set(nudos);
     for (const n of new Set(fuera.flatMap(b => [b.i, b.j]))) {
       if (sobran.has(n)) continue; const l = this.barras.filter(b => b.i === n || b.j === n);
-      if (!l.length || (l.length === 2 && !this.nudo(n).ap.some(Boolean) && this.quitarIntermedio(n))) sobran.add(n);
+      const N = this.nudo(n), par = emp.get(n); if (N.emp && !(par && l.filter(b => par.some(q => q.pz === b.pz)).length > 1)) { delete N.emp; if (par && !l.some(b => Math.abs(this.pos(b.i)[2] - this.pos(b.j)[2]) > 0.8 * this.largo(b))) delete N.uni; } // falta una de las dos barras que se empalmaban
+      if (!l.length || (l.length === 2 && !this.nudo(n).ap.some(Boolean) && !this.nudo(n).emp && this.quitarIntermedio(n))) sobran.add(n);
     }
     this.nudos = this.nudos.filter(n => !sobran.has(n.id));
   }
+  /* Hace varias consultas seguidas sin repetir cálculos. Dentro no se cambia nada */
+  conMemo(f) { const a = this._memo; this._memo = new Map(); try { return f(); } finally { this._memo = a; } }
   /* Funde los dos tramos de cada barra que pasa por el nudo; devuelve si había alguno */
   quitarIntermedio(n) {
     let hay = false;
     for (const p of this.barras.filter(b => b.j === n)) {
       const q = this.barras.find(b => b.i === n && b.pz === p.pz); if (!q) continue;
-      p.j = q.j; p.rj = q.rj; this.cartelasBarra(p, p.cai, q.caj); delete p.vgj; if (q.vgj) p.vgj = q.vgj; p.id = Math.min(p.id, q.id); this.barras = this.barras.filter(b => b !== q); hay = true;
+      p.j = q.j; p.rj = q.rj; this.cartelasBarra(p, p.cai, q.caj); delete p.vgj; if (q.vgj) p.vgj = q.vgj; const v = Math.max(p.id, q.id); p.id = Math.min(p.id, q.id); for (const k of this.nudos) if (k.un === 'b' + v) k.un = 'b' + p.id; this.barras = this.barras.filter(b => b !== q); hay = true;
     }
     return hay;
   }
@@ -217,7 +222,7 @@ class Modelo {
   partir(b, idNudo) {
     if (idNudo === b.i || idNudo === b.j) return;
     const { j, rj, caj, vgj } = b; b.j = idNudo; b.rj = 0; delete b.vgj; this.cartelasBarra(b, b.cai, null);
-    return this.crearBarra(idNudo, j, b.sec, { giro: b.giro, rj, pz: b.pz, ...(b.enr ? { enr: b.enr } : {}), ...(b.ac ? { ac: b.ac } : {}), ...(caj ? { caj } : {}), ...(vgj ? { vgj } : {}) });
+    const r = this.crearBarra(idNudo, j, b.sec, { giro: b.giro, rj, pz: b.pz, ...(b.enr ? { enr: b.enr } : {}), ...(b.ac ? { ac: b.ac } : {}), ...(caj ? { caj } : {}), ...(vgj ? { vgj } : {}) }), J = this.nudo(j); if (J.un === 'b' + b.id) J.un = 'b' + r.id; return r;
   }
   dividir(b, n) {
     const a = this.pos(b.i), d = V.sub(this.pos(b.j), a); let act = b;
@@ -226,7 +231,7 @@ class Modelo {
   /* Coloca nudos que dividen la barra completa en n partes iguales */
   dividirPieza(id, n) { const p = this.pieza(id); if (esTirante(p.sec)) throw new Error(`B${p.id} es un tirante: solo puede unirse por sus extremos, así que no se divide.`); const a = this.pos(p.i), d = V.sub(this.pos(p.j), a); for (let k = 1; k < n; k++) this.conectar(V.add(a, V.mul(d, k / n))); }
   fusionar(a, b) { // b desaparece en a
-    const A = this.nudo(a), B = this.nudo(b); if (!A.ap.some(Boolean)) { A.ap = [...B.ap]; A.ej = B.ej; } else if (JSON.stringify(A.ej) === JSON.stringify(B.ej)) A.ap = A.ap.map((v, i) => v || B.ap[i] ? 1 : 0);
+    const A = this.nudo(a), B = this.nudo(b); if (!A.ap.some(Boolean)) { A.ap = [...B.ap]; A.ej = B.ej; } else if (JSON.stringify(A.ej) === JSON.stringify(B.ej)) A.ap = A.ap.map((v, i) => v || B.ap[i] ? 1 : 0); if (B.emp) A.emp = B.emp; if (B.uni && !A.uni) A.uni = B.uni;
     for (const q of this.barras) { if (q.i === b) q.i = a; if (q.j === b) q.j = a; }
     this.nudos = this.nudos.filter(n => n.id !== b); this.cargas.forEach(c => { if (c.n === b) c.n = a; });
     this.planos.forEach(p => { p.cont = p.cont.map(i => i === b ? a : i).filter((i, k, l) => l.indexOf(i) === k); }); this.planos = this.planos.filter(p => p.cont.length > 2); this.vistas.forEach(v => { v.n = v.n.map(i => i === b ? a : i); });
@@ -240,16 +245,26 @@ class Modelo {
     const bs = this.barras.filter(b => barras.has(b.id)).map(b => ({ ...b })), ids = new Set(nudos); bs.forEach(b => { ids.add(b.i); ids.add(b.j); });
     const base = [...ids].map(id => ({ ...this.nudo(id), p: this.pos(id) })), pz = new Map(), R = { ids: [] };
     for (const b of bs) if (!pz.has(b.pz)) { const p = this.pieza(b.id), a = this.pos(p.i), c = this.pos(p.j); pz.set(b.pz, { a, c, z: ejesLocales(a, c, p.giro).z }); }
+    // lo fijado en una unión va con ella: si se copia la barra que recibe y alguna de las que llegan o, en un empalme, las dos vigas. La marca de empalme, con su viga; y la barra que se ha elegido que pase por un nudo, también. Las uniones que ya había en el sitio de la copia no cambian
+    const hay = new Set(); if (base.some(n => n.emp || n.uni || n.un)) this.conMemo(() => {
+      const U = new Map(nudosUnion(this).lista.map(J => [J.id, J])), EN = encuentros(this).nudos; for (const id of U.keys()) hay.add(id);
+      for (const n of base) { const l = bs.filter(b => b.i === n.id || b.j === n.id), pasa = (EN.get(n.id) || {}).pasa || [], J = U.get(n.id), par = barrasEmpalme(this, n), va = J && J.emp ? J.vigas.every(v => barras.has(v.b.id)) : l.length > 1 && (!pasa.length || (l.some(b => pasa.includes(b.id)) && l.some(b => !pasa.includes(b.id)))); n.copiaU = va; n.par = par && par[0].pz === par[1].pz && par.every(b => barras.has(b.id)) ? par.map(b => [this.pos(b.i), this.pos(b.j)]) : null; n.parPz = par && par[0].pz; }
+    });
     let prev = new Map(base.map(n => [n.id, n.id]));
     for (let k = 1; k <= veces; k++) {
       const T = tr(k), mapa = new Map(), nueva = new Map([...pz.keys()].map(z => [z, this.sp++]));
       for (const n of base) {
         const q = apoyos && n.ap.some(Boolean) ? transformarApoyo(n.ap, n.ej, T.dir) : { ap: null, ej: null };
-        mapa.set(n.id, this.conectar(T.punto(n.p), q.ap, q.ej).id);
+        const emp = n.par && !n.par.every(e => { const [a, c] = e.map(T.punto); return this.ocupado(V.mul(V.add(a, c), 0.5), V.sub(c, a)); }); // si la viga ya estaba, sigue como estaba
+        n.nuevo = !this.nudoEn(T.punto(n.p)); const d = this.conectar(T.punto(n.p), q.ap, q.ej); mapa.set(n.id, d.id); if (emp && !d.emp) d.emp = 'p' + nueva.get(n.parPz); if (n.uni && n.copiaU && !d.uni && !hay.has(d.id)) d.uni = { ...n.uni };
       }
       for (const b of bs) {
         const g = pz.get(b.pz), giro = T.dir ? giroPara(T.punto(g.a), T.punto(g.c), T.dir(g.z)) : b.giro;
         R.ids.push(...this.tender(mapa.get(b.i), mapa.get(b.j), b.sec, { giro, ri: b.ri, rj: b.rj, pz: nueva.get(b.pz), ...(b.enr ? { enr: b.enr } : {}), ...(b.ac ? { ac: b.ac } : {}), ...(b.cai ? { cai: { ...b.cai } } : {}), ...(b.caj ? { caj: { ...b.caj } } : {}), ...(b.vgi ? { vgi: { ...b.vgi } } : {}), ...(b.vgj ? { vgj: { ...b.vgj } } : {}), ...(b.ani ? { ani: sinBarra(b.ani) } : {}), ...(b.anj ? { anj: sinBarra(b.anj) } : {}) }));
+      }
+      for (const n of base) if (n.copiaU) {
+        const d = this.nudo(mapa.get(n.id)); hay.add(d.id); if (!n.un || !n.nuevo) continue; if (n.un[0] !== 'b') { d.un = n.un; continue; }
+        const o = bs.find(b => 'b' + b.id === n.un), t = o && this.barras.find(b => b.pz === nueva.get(o.pz) && (b.i === d.id || b.j === d.id)); if (t) d.un = 'b' + t.id;
       }
       if (unir) for (const [o, d] of mapa) R.ids.push(...this.tender(prev.get(o), d, sec, { pz: this.sp++ }));
       prev = mapa;
