@@ -46,6 +46,7 @@ function salidaBarra(q, d, o, llega) {
   const p = propiedades(q.b.sec), e = q.e, s0 = V.sub(o, q.o), cara = (n, x) => ({ t: Math.max(0, (x / 1000 - V.dot(n, s0)) / V.dot(d, n)), n, x: x / 1000 + V.dot(n, q.o) }); let r = null;
   for (const [v, s, x] of [[e.y, 1, p.y1], [e.y, -1, -p.y0], [e.z, 1, p.z1], [e.z, -1, -p.z0]]) { if (s * V.dot(d, v) < 0.17) continue; const c = cara(V.mul(v, s), x); if (!r || c.t < r.t) r = c; }
   const pf = (PERFILES[q.b.sec.tipo] || {})[q.b.sec.perfil];
+  if (r && q.b.sec.tipo === 'CHS' && !q.b.sec.doble) { const n = V.sub(d, V.mul(e.x, V.dot(d, e.x))), l = V.len(n); if (l > 0.17) r = cara(V.mul(n, 1 / l), pf.d / 2); } // un tubo redondo da la misma cara en todas las direcciones
   const pilar = Math.abs(e.x[2]) > 0.8; if (r && llega && pf && !q.b.sec.doble && FAM_I.includes(q.b.sec.tipo) && Math.abs(V.dot(r.n, e.y)) > 0.9 && Math.abs(V.dot(d, e.z)) < (pilar ? 0.17 : 0.35)) {
     const l = propiedades(llega.b.sec), a = [[l.y0, l.z0], [l.y0, l.z1], [l.y1, l.z0], [l.y1, l.z1]].map(([y, z]) => V.dot(V.add(V.add(V.mul(llega.e.y, y), V.mul(llega.e.z, z)), V.mul(s0, 1000)), e.z)), lo = Math.min(...a), hi = Math.max(...a), H = pf.h / 2 + 0.5, li = H - pf.tf, es = (l.y1 - l.y0) / 2 * Math.abs(V.dot(llega.e.y, e.z)); // es: lo que asoma una esquina del ala si la viga está algo girada; se va con la entalla
     // en un pilar tiene que caber entre las alas; una viga secundaria llega al alma con el ala entallada si va enrasada, y con las dos si es del mismo canto
@@ -80,7 +81,7 @@ function encuentros(m) {
       if (s && s.t < 0.45 * P[0].L) pon(P[0], -s.t, V.add(O, V.mul(s.n, s.x)), s.n);
     }
     // empalme de dos pilares: en la cara superior de la viga más alta que llega, no en el eje del nudo
-    let topes = P; // barras contra las que se cortan las demás: con empalme, solo el pilar de abajo
+    let topes = ing && vert(P) ? [P[0].d[2] < 0 ? P[0] : ing[0]] : P; // barras contra las que se cortan las demás: con empalme o si el pilar se quiebra, solo el tramo de abajo
     if (P.length === 2 && vert(P) && P[0].b.pz !== P[1].b.pz) {
       const [ar, ab] = P[0].d[2] > 0 ? P : [P[1], P[0]], t = Math.max(0, ...otras.flat().map(q => (salidaBarra(q, ar.d, ar.o) || { t: 0 }).t)); topes = [ab];
       if (t > 0 && t < 0.45 * ar.L) { const p = V.add(O, V.mul(ar.d, t)); for (const [q, c] of [[ar, t], [ab, -t]]) ext.set(q.b.id + '/' + q.lado, { c, p, n: ar.d, empalme: true }); info.empalme = t; }
@@ -91,12 +92,15 @@ function encuentros(m) {
     }
     nudos.set(n.id, info);
   }
-  const R = { ext, nudos, desf, cercha }; if (m._memo) m._memo.set(k, R); return R;
+  const R = { ext, nudos, desf, cercha, pilares }; if (m._memo) m._memo.set(k, R); return R;
 }
 const corteDe = (m, b, lado) => encuentros(m).ext.get(b.id + '/' + lado) || null;
-/* Brazos rígidos de un tramo para el cálculo: [en el inicio, en el final]. Un empalme no es un corte: el pilar sigue */
+/* Enrase de una viga: el suyo o el general; las de una cercha, por su eje */
+const enraseDe = (m, b) => b.enr || (encuentros(m).cercha.has(b.pz) ? 'eje' : m.nud.enr);
+/* Brazos rígidos de un tramo para el cálculo: [en el inicio, en el final]. Un empalme no es un corte: el pilar sigue. Las vigas articuladas a un pilar lo llevan aunque se calcule entre ejes: su articulación está en la cara, y el pilar recibe ese momento */
 function brazos(m, b) {
-  if (!m.nud.calc || esTirante(b.sec)) return [0, 0]; const c = [0, 1].map(l => { const q = corteDe(m, b, l); return q && !q.empalme ? Math.max(0, q.c) : 0; }), L = m.largo(b), t = c[0] + c[1]; return t > 0.5 * L ? c.map(v => v * 0.5 * L / t) : c;
+  const en = encuentros(m), aPilar = l => (l ? b.rj : b.ri) && !en.pilares.has(b.id) && !en.cercha.has(b.pz) && Math.abs(m.pos(b.j)[2] - m.pos(b.i)[2]) <= 0.35 * m.largo(b) && ((en.nudos.get(l ? b.j : b.i) || {}).pasa || []).some(i => en.pilares.has(i));
+  if (esTirante(b.sec)) return [0, 0]; const c = [0, 1].map(l => { const q = corteDe(m, b, l); return q && !q.empalme && (m.nud.calc || aPilar(l) || nudosArticulados(m).hechas.has(b.id + '/' + l)) ? Math.max(0, q.c) : 0; }), L = m.largo(b), t = c[0] + c[1]; return t > 0.5 * L ? c.map(v => v * 0.5 * L / t) : c;
 }
 /* Longitud real de una barra completa: de cara a cara, o prolongada en sus extremos */
 function largoReal(m, z) { const a = corteDe(m, z.bs[0], 0), b = corteDe(m, z.bs[z.bs.length - 1], 1); return m.largo(z) - (a ? a.c : 0) - (b ? b.c : 0); }

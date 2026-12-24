@@ -79,7 +79,7 @@ class Modelo {
     const barras = d.barras.map(b => {
       if (idb.has(ent(b.id))) throw new Error(`Barra B${b.id} repetida en el archivo`); idb.add(b.id);
       if (!ids.has(b.i) || !ids.has(b.j)) throw new Error(`La barra B${b.id} apunta a un nudo inexistente`);
-      return { id: b.id, i: b.i, j: b.j, giro: fin(b.giro || 0), ri: b.ri ? 1 : 0, rj: b.rj ? 1 : 0, pz: Number.isInteger(b.pz) && b.pz > 0 ? b.pz : 0, sec: validarSeccion(JSON.parse(JSON.stringify(b.sec))), ...(ENRASES[b.enr] ? { enr: b.enr } : {}), ...(validarBarraAce(b.ac) ? { ac: validarBarraAce(b.ac) } : {}), ...(validarCartela(b.cai) ? { cai: validarCartela(b.cai) } : {}), ...(validarCartela(b.caj) ? { caj: validarCartela(b.caj) } : {}), ...(validarAnc(b.ani) ? { ani: validarAnc(b.ani) } : {}), ...(validarAnc(b.anj) ? { anj: validarAnc(b.anj) } : {}) };
+      return { id: b.id, i: b.i, j: b.j, giro: fin(b.giro || 0), ri: b.ri ? 1 : 0, rj: b.rj ? 1 : 0, pz: Number.isInteger(b.pz) && b.pz > 0 ? b.pz : 0, sec: validarSeccion(JSON.parse(JSON.stringify(b.sec))), ...(ENRASES[b.enr] ? { enr: b.enr } : {}), ...(validarBarraAce(b.ac) ? { ac: validarBarraAce(b.ac) } : {}), ...(validarCartela(b.cai) ? { cai: validarCartela(b.cai) } : {}), ...(validarCartela(b.caj) ? { caj: validarCartela(b.caj) } : {}), ...(validarVig(b.vgi) ? { vgi: validarVig(b.vgi) } : {}), ...(validarVig(b.vgj) ? { vgj: validarVig(b.vgj) } : {}), ...(validarAnc(b.ani) ? { ani: validarAnc(b.ani) } : {}), ...(validarAnc(b.anj) ? { anj: validarAnc(b.anj) } : {}) };
     });
     const q = this.validarCargas(d);
     this._memo = new Map(); this.nombre = String(d.nombre || 'Sin nombre'); this.nudos = nudos; this.barras = barras;
@@ -155,7 +155,7 @@ class Modelo {
   }
   invertir(b) {
     const x = V.sub(this.pos(b.j), this.pos(b.i)), vert = Math.hypot(x[0], x[1]) < 1e-4 * V.len(x);
-    [b.i, b.j, b.ri, b.rj] = [b.j, b.i, b.rj, b.ri]; this.cartelasBarra(b, b.caj, b.cai); const { ani, anj } = b; delete b.ani; delete b.anj; if (anj) b.ani = anj; if (ani) b.anj = ani; b.giro = (vert ? 180 - b.giro : -b.giro) + 0; // el eje z local no cambia
+    [b.i, b.j, b.ri, b.rj] = [b.j, b.i, b.rj, b.ri]; this.cartelasBarra(b, b.caj, b.cai); const { ani, anj } = b; delete b.ani; delete b.anj; if (anj) b.ani = anj; if (ani) b.anj = ani; const { vgi, vgj } = b; delete b.vgi; delete b.vgj; if (vgj) b.vgi = vgj; if (vgi) b.vgj = vgi; b.giro = (vert ? 180 - b.giro : -b.giro) + 0; // el eje z local no cambia
   }
   /* Fija las cartelas de los dos extremos de un tramo; sin valor, no lleva */
   cartelasBarra(b, i, j) { for (const [k, c] of [['cai', i], ['caj', j]]) if (c) b[k] = c; else delete b[k]; }
@@ -209,15 +209,15 @@ class Modelo {
     let hay = false;
     for (const p of this.barras.filter(b => b.j === n)) {
       const q = this.barras.find(b => b.i === n && b.pz === p.pz); if (!q) continue;
-      p.j = q.j; p.rj = q.rj; this.cartelasBarra(p, p.cai, q.caj); p.id = Math.min(p.id, q.id); this.barras = this.barras.filter(b => b !== q); hay = true;
+      p.j = q.j; p.rj = q.rj; this.cartelasBarra(p, p.cai, q.caj); delete p.vgj; if (q.vgj) p.vgj = q.vgj; p.id = Math.min(p.id, q.id); this.barras = this.barras.filter(b => b !== q); hay = true;
     }
     return hay;
   }
   /* Parte una barra por un nudo intermedio; conserva sección, giro y articulaciones extremas */
   partir(b, idNudo) {
     if (idNudo === b.i || idNudo === b.j) return;
-    const { j, rj, caj } = b; b.j = idNudo; b.rj = 0; this.cartelasBarra(b, b.cai, null);
-    return this.crearBarra(idNudo, j, b.sec, { giro: b.giro, rj, pz: b.pz, ...(b.enr ? { enr: b.enr } : {}), ...(b.ac ? { ac: b.ac } : {}), ...(caj ? { caj } : {}) });
+    const { j, rj, caj, vgj } = b; b.j = idNudo; b.rj = 0; delete b.vgj; this.cartelasBarra(b, b.cai, null);
+    return this.crearBarra(idNudo, j, b.sec, { giro: b.giro, rj, pz: b.pz, ...(b.enr ? { enr: b.enr } : {}), ...(b.ac ? { ac: b.ac } : {}), ...(caj ? { caj } : {}), ...(vgj ? { vgj } : {}) });
   }
   dividir(b, n) {
     const a = this.pos(b.i), d = V.sub(this.pos(b.j), a); let act = b;
@@ -249,7 +249,7 @@ class Modelo {
       }
       for (const b of bs) {
         const g = pz.get(b.pz), giro = T.dir ? giroPara(T.punto(g.a), T.punto(g.c), T.dir(g.z)) : b.giro;
-        R.ids.push(...this.tender(mapa.get(b.i), mapa.get(b.j), b.sec, { giro, ri: b.ri, rj: b.rj, pz: nueva.get(b.pz), ...(b.enr ? { enr: b.enr } : {}), ...(b.ac ? { ac: b.ac } : {}), ...(b.cai ? { cai: { ...b.cai } } : {}), ...(b.caj ? { caj: { ...b.caj } } : {}), ...(b.ani ? { ani: sinBarra(b.ani) } : {}), ...(b.anj ? { anj: sinBarra(b.anj) } : {}) }));
+        R.ids.push(...this.tender(mapa.get(b.i), mapa.get(b.j), b.sec, { giro, ri: b.ri, rj: b.rj, pz: nueva.get(b.pz), ...(b.enr ? { enr: b.enr } : {}), ...(b.ac ? { ac: b.ac } : {}), ...(b.cai ? { cai: { ...b.cai } } : {}), ...(b.caj ? { caj: { ...b.caj } } : {}), ...(b.vgi ? { vgi: { ...b.vgi } } : {}), ...(b.vgj ? { vgj: { ...b.vgj } } : {}), ...(b.ani ? { ani: sinBarra(b.ani) } : {}), ...(b.anj ? { anj: sinBarra(b.anj) } : {}) }));
       }
       if (unir) for (const [o, d] of mapa) R.ids.push(...this.tender(prev.get(o), d, sec, { pz: this.sp++ }));
       prev = mapa;
@@ -264,7 +264,7 @@ class Modelo {
     l.sort((p, q) => p[0] - q[0]); const ids = [];
     for (let k = 1; k < l.length; k++) {
       if (this.ocupado(V.add(a, V.mul(u, (l[k - 1][0] + l[k][0]) / 2 / L)), u)) continue;
-      const { cai, caj, ...x } = extra; ids.push(this.crearBarra(l[k - 1][1], l[k][1], sec, { ...x, ri: k === 1 ? extra.ri || 0 : 0, rj: k === l.length - 1 ? extra.rj || 0 : 0, ...(cai && k === 1 ? { cai } : {}), ...(caj && k === l.length - 1 ? { caj } : {}) }).id);
+      const { cai, caj, vgi, vgj, ...x } = extra, pri = k === 1, ult = k === l.length - 1; ids.push(this.crearBarra(l[k - 1][1], l[k][1], sec, { ...x, ri: pri ? extra.ri || 0 : 0, rj: ult ? extra.rj || 0 : 0, ...(cai && pri ? { cai } : {}), ...(caj && ult ? { caj } : {}), ...(vgi && pri ? { vgi } : {}), ...(vgj && ult ? { vgj } : {}) }).id);
     }
     return ids;
   }

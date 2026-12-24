@@ -129,12 +129,22 @@ const bordeAnc = (A, D, N) => ({ P: N * A.se, T: N * Math.abs(A.co), M: N * A.se
 /* Garganta que hace falta entre la chapa y la barra, con dos cordones */
 function gargantaAnc(A, D, N) { const { P, T, M } = bordeAnc(A, D, N), L = Math.max(10, D.l - 2 * (D.a || 4)), n = P / (2 * L) + 3 * M / (L * L), s = T / (2 * L); return (A.c.k === 'lapa' ? Math.hypot(n, s) : Math.sqrt((2 * n * n + 3 * s * s) / 3)) / (A.fw / Math.sqrt(3)); }
 const chapaAnc = (A, D, N) => { const { P, T, M } = bordeAnc(A, D, N), s = P / (D.l * D.t) + 6 * M / (D.l * D.l * D.t), t = T / (D.l * D.t); return { s, t, e: Math.sqrt(s * s + 3 * t * t) / (aceroPl(A.pl, D.t).fy / GM0_AC) }; };
+/* Pared de un tubo, redondo o no, bajo una chapa a lo largo de él (EN 1993-1-8, tablas 7.3 y 7.13). l: alto de la chapa; b0: ancho de la cara; tp: grosor de la chapa; n: compresión del tubo, de 0 a 1.
+   c1 y c2: de la chapa a los finales del tubo; si están cerca, las líneas de rotura van hasta el borde libre. ML: momento de lado, con una línea de rotura a cada lado de la chapa */
+function paredTubo(chs, f, t, l, b0, tp, n, c1 = Infinity, c2 = Infinity) {
+  const g = f * t * t / GM5_AC; if (chs) { const kp = Math.max(0.01, 1 - 0.3 * n * (1 + n)), fin = [c1, c2].reduce((s, c) => s * (0.5 + 0.5 * Math.max(0, Math.min(1, c / b0))), 1), NR = 5 * kp * g * (1 + 0.25 * Math.min(4, l / b0)) * fin; return { NR, MR: l * NR * fin, ML: kp * g * l / 2 }; }
+  const k = Math.max(0.01, Math.min(1, 1.3 * (1 - n))), R = lineasRotura(g, l, b0, tp, c1, c2); return { NR: k * R.NR, MR: k * R.MR, ML: k * R.ML };
+}
+/* Placa sujeta por dos bordes a b0, empujada en un alto l y un ancho b. g: fy·t²; c1 y c2: de la zona empujada a los finales de la placa. El momento, que se apoya en los dos extremos, pierde más que la fuerza */
+function lineasRotura(g, l, b0, b, c1 = Infinity, c2 = Infinity) {
+  const et = l / b0, be = Math.min(0.85, b / b0), ab = 2 * Math.sqrt(1 - be), N0 = 2 * et + 2 * ab, NR = 2 * et + [c1, c2].reduce((s, c) => s + Math.min(ab, 2 * Math.max(0, c) / b0), 0); return { NR: g * NR, MR: g * l * (1 / (2 * et) + 2 / Math.sqrt(1 - be) + et / (1 - be)) * (NR / N0) ** 2, ML: g * l / 2 };
+}
 /* Pared de la barra bajo la chapa. n: compresión de la barra en esa pared, de 0 a 1 */
 function paredAnc(A, D, N, n) {
   const { P, T, M } = bordeAnc(A, D, N), c = A.c, f = A.as.fy, t = c.t, l = D.l;
   if (c.k === 'ala') { const b = l + 5 * (c.tf + c.r), s = (P / b + 6 * M / (b * b)) / t; return { e: s / f * GM0_AC, ref: 'EN 1993-1-8 6.2.6.3', val: `σ = ${_fx(s, 0)} ≤ ${_fx(f / GM0_AC, 0)} MPa en el alma, en ${_fx(b, 0)} mm` }; }
   if (c.k === 'lapa') { const s = P / (l * t) + 6 * M / (l * l * t), ta = T / (l * t), mo = P / l * (t + D.t) / 2, e = Math.sqrt(s * s + 3 * ta * ta) / f * GM0_AC + mo / (t * t / 4 * f / GM0_AC); /* la chapa va montada: su tiro queda a medio grosor del ala y la dobla */ return { e, ref: 'EN 1993-1-1 6.2.1(5)', val: `σ = ${_fx(s, 0)} y τ = ${_fx(ta, 0)} MPa en ${_fx(l, 0)} × ${_fx(t, 1)} mm, y flexión de ${_fx(mo / 1e3, 2)} kN·mm/mm por ir la chapa montada sobre el ala` }; }
-  let NR, MR; if (c.k === 'chs') { const k = Math.max(0.01, 1 - 0.3 * n * (1 + n)); NR = 5 * k * f * t * t * (1 + 0.25 * Math.min(4, l / c.b0)) / GM5_AC; MR = l * NR; } else { const k = Math.max(0.01, Math.min(1, 1.3 * (1 - n))), et = l / c.b0, be = Math.min(0.85, D.t / c.b0); NR = k * f * t * t * (2 * et + 4 * Math.sqrt(1 - be)) / GM5_AC; MR = k * f * t * t * l * (1 / (2 * et) + 2 / Math.sqrt(1 - be) + et / (1 - be)) / GM5_AC; }
+  const { NR, MR } = paredTubo(c.k === 'chs', f, t, l, c.b0, D.t, n);
   return { e: P / NR + M / MR, ref: `EN 1993-1-8 tabla ${c.k === 'chs' ? '7.3' : '7.13'}${c.k === 'alma' ? ', por analogía' : ''}`, val: `${_ekN(P)} de ${_ekN(NR)}${M > 1 ? ` y ${_ekNm(M)} de ${_ekNm(MR)}` : ''}`, q: P / l + 6 * M / (l * l), qR: 2 * t * f / Math.sqrt(3) / GM5_AC };
 }
 /* Todas las comprobaciones de un anclaje. Fz: [{nombre, N, n}] */

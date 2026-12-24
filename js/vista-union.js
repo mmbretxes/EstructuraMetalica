@@ -23,14 +23,16 @@ function mallador(r) {
   return { T, A, rot, dirs, cordones, chapas, P, prisma, chapa, cordon, barra };
 }
 /* Barras de un nudo que no se comprueban en él, en gris */
+/* Uniones articuladas de un nudo, como estén calculadas, y sus extremos de viga: 'barra/lado' → {p, n, q, quita} */
+function articuladasDe(m, id) { const g = m._memo && m._memo.get('art'); return (g ? g.v : comprobarArticuladas(m, null)).de.get(id) || []; }
 function restoNudo(m, J, { rot, dirs, barra, prisma }, hechas, alcance, vista, anota, titulo, color = () => GRIS_3D) {
-  const O = J.O;
+  const O = J.O, ent = new Map(articuladasDe(m, J.id).flatMap(r => r.J.v.map((v, i) => [v.b.id + '/' + v.lado, extremoVig(r.J, r.D, i)]))), cor = (c, k) => (c && ent.get(k)) || c;
   for (const b of m.barras) {
     if ((b.i !== J.id && b.j !== J.id) || hechas.has(b.id) || m.largo(b) < TOL) continue; const z = m.pieza(b.id), ti = esTirante(b.sec) ? extremosTirante(anclajesDe(m), m, b) : null, e = ti ? ejesLocales(ti[0], ti[1], b.giro) : ejesLocales(m.pos(b.i), m.pos(b.j), b.giro), s = b.i === J.id ? 1 : -1, c = Math.min(alcance, m.largo(b)); let fin = null; dirs.push(V.mul(e.x, s)); anota(b); if (!vista(b)) continue;
     if (ti && J.anc === undefined) { const r = anclajesDe(m).de.get(b.id + '/' + (s > 0 ? 0 : 1)); if (r) for (const q of solidosAnc(r)) prisma(q.B, q.h, GRIS_3D); }
     for (const tz of ti ? [{ a: ti[0], b: ti[1], ci: null, cj: null }] : trozosBarra(m, z)) {
       const L = V.dot(V.sub(tz.b, tz.a), e.x), so = V.dot(V.sub(O, tz.a), e.x), x0 = s > 0 ? so : so - c, x1 = s > 0 ? so + c : so, s0 = x0 < 1e-6 ? 0 : x0, s1 = x1 > L - 1e-6 ? L : x1; if (s1 - s0 < 1e-3) continue; const nudo = ti ? 'dibujo' : '', en = x => V.add(tz.a, V.mul(e.x, x));
-      barra(b.sec, e, en(s0), en(s1), s0 === 0 ? tz.ci : null, s1 === L ? tz.cj : null, s0 === 0 ? 'real' : s > 0 ? nudo : 'dibujo', s1 === L ? 'real' : s < 0 ? nudo : 'dibujo', () => color(b)); /* si la barra pasa, su otra mitad sigue desde el nudo */ fin = en(s > 0 ? s1 : s0);
+      barra(b.sec, e, en(s0), en(s1), s0 === 0 ? cor(tz.ci, tz.ki) : null, s1 === L ? cor(tz.cj, tz.kj) : null, s0 === 0 ? 'real' : s > 0 ? nudo : 'dibujo', s1 === L ? 'real' : s < 0 ? nudo : 'dibujo', () => color(b)); /* si la barra pasa, su otra mitad sigue desde el nudo */ fin = en(s > 0 ? s1 : s0);
     }
     if (fin) { const h = propiedades(b.sec).h / 2000; rot.push({ p: V.add(fin, V.mul(e.z, h * (e.z[2] < 0 ? -1 : 1))), q: V.sub(fin, V.mul(e.z, h * (e.z[2] < 0 ? -1 : 1))), t: titulo(b), gris: J.anc && J.act ? b.id !== J.act : color(b) === GRIS_3D }); }
   }
@@ -94,6 +96,7 @@ function mallaUnion(r, m, fuera = new Set()) {
     }
     for (const h of [-1, 1]) cordon('palma', P(v.xo + h * p.tw / 2, v.inf + v.tf + p.r, v.s * a0), P(v.xo + h * p.tw / 2, v.sup - v.tf - p.r, v.s * a0), V.mul(J.yc, v.s), V.mul(J.zc, h), w.aw);
   });
+  for (const x of articuladasDe(m, J.id)) if (x.J.v.some(v => vista(v.b))) for (const p of solidosVig(x)) prisma(p.B, p.h, COL_VIG[p.tipo]);
   restoNudo(m, J, G3, hechas, (Math.hypot(q.h, q.b) / 2 + vuelo) * k, vista, anota, titulo); // lo demás que llega al nudo, en gris: no se comprueba aquí
   /* --- chapas y sus cordones --- */
   const refz = todas.reduce((a, b) => b.z > a.z ? b : a), tc = (refz.sup + refz.inf) / 2, arrW = Math.min(D.lsw / 2, J.fin(0) - tc), conW = g => D.wp > 1 || (D.wp && g > 0);
@@ -163,7 +166,22 @@ function mallaViguetas(r, m, fuera = new Set()) {
   for (const q of solidosVig(r)) { prisma(q.B, q.h, colorVig(r, q)); chapas.push(q); } for (const c of cordonesVig(r)) cordon(c.tipo, c.p0, c.p1, c.u, c.v, c.a);
   J.mira = D.ti === 'cha' ? -caraChapa(J.v[0]) : 0; return { T, A, rot, dirs, barras, cordones, chapas };
 }
-const mallaNudo = (r, m, fuera) => (r.J.vig ? mallaViguetas : r.J.anc ? mallaAnclaje : r.J.cel ? mallaCelosia : mallaUnion)(r, m, fuera);
+/* Malla de las vigas articuladas de un pilar: todas las del nudo, con sus chapas, y las chapas de su unión rígida si la tiene. En color, el pilar y las vigas de la que se mira */
+function mallaArticulada(r, m, fuera = new Set()) {
+  const { J, D } = r, G3 = mallador(r), { T, A, rot, dirs, cordones, chapas, prisma, cordon, barra } = G3, k = 1e-3, barras = new Map(), piezaDe = b => m.pieza(b.id).id, titulo = b => `B${piezaDe(b)} · ${nombreSeccion(b.sec)}`, vista = b => !fuera.has(piezaDe(b)), anota = b => { if (!barras.has(piezaDe(b))) barras.set(piezaDe(b), 'B' + piezaDe(b)); }, todas = r.nudo || [r], hechas = new Set(todas.flatMap(q => q.J.v.map(v => v.b.id))), desf = encuentros(m).desf, pil = [J.ab, J.ar].filter(Boolean), V0 = todas.flatMap(q => q.J.v), rig = r.rig;
+  pil.forEach(b => barras.set(piezaDe(b), `Pilar B${piezaDe(b)}`)); J.v.forEach(v => anota(v.b)); const alto = Math.max(...V0.flatMap(v => [Math.abs(v.sup), Math.abs(v.inf)])), lejos = Math.max(...todas.map(q => Math.max(...q.J.v.map((v, i) => v.x0 + Math.max(q.D.gh + q.D.v[i].ln, q.D.bp || 0, q.D.la || 0) + Math.max(140, 0.8 * v.p.h)))));
+  restoNudo(m, J, G3, hechas, Math.max(alto + 160, lejos) * k, vista, anota, titulo, b => pil.some(p => p.id === b.id || p.pz === b.pz) ? colorZona3D(r, ['jac'], colorSeccion(b.sec)) : GRIS_3D);
+  for (const q of todas) {
+    q.J.v.forEach((v, i) => {
+      const b = v.b, e = ejesLocales(m.pos(b.i), m.pos(b.j), b.giro), s = v.lado ? -1 : 1, S = V.add(m.pos(J.id), desf.get(b.id) || [0, 0, 0]), lar = m.largo(b), c = Math.min(lejos * k / v.co, lar), F = V.add(S, V.mul(e.x, s * c)), plano = extremoVig(q.J, q.D, i), col = q === r ? colorZona3D(r, ['v' + i], colorSeccion(b.sec)) : GRIS_3D, f = c < lar - 1e-6 ? 'dibujo' : 'real', h = V.mul(J.up, v.p.h / 2 * k);
+      anota(b); dirs.push(V.mul(e.x, s)); if (!vista(b)) return; rot.push({ p: V.add(F, h), q: V.sub(F, h), t: titulo(b), gris: q !== r }); if (s > 0) barra(b.sec, e, S, F, plano, null, 'real', f, () => col); else barra(b.sec, e, F, S, null, plano, f, 'real', () => col);
+    });
+    for (const x of solidosVig(q)) { prisma(x.B, x.h, colorVig(q, x)); if (q === r) chapas.push(x); } for (const c of cordonesVig(q)) if (q === r) cordon(c.tipo, c.p0, c.p1, c.u, c.v, c.a); else prisma([c.p0, V.add(c.p0, V.mul(c.u, c.a * Math.SQRT2 * k)), V.add(c.p0, V.mul(c.v, c.a * Math.SQRT2 * k))], V.sub(c.p1, c.p0), SOLD_3D);
+  }
+  if (rig) { for (const { o, a, b, c } of solidosUnion(rig)) prisma([o, V.add(o, a), V.add(V.add(o, a), b), V.add(o, b)], c, CHAPA_3D); for (const v of rig.J.vigas) if (v.ca && vista(v.b)) for (const x of solidosCartela(rig.J, v)) prisma(x.B, x.h, GRIS_3D); }
+  J.mira = D.ti === 'cha' ? -caraChapa(J.v[0]) : 0; return { T, A, rot, dirs, barras, cordones, chapas };
+}
+const mallaNudo = (r, m, fuera) => (r.J.pil ? mallaArticulada : r.J.vig ? mallaViguetas : r.J.anc ? mallaAnclaje : r.J.cel ? mallaCelosia : mallaUnion)(r, m, fuera);
 
 /* Visor propio del editor de uniones: gira alrededor del nudo recortado */
 class VisorUnion extends Visor {
@@ -179,6 +197,7 @@ class VisorUnion extends Visor {
     const J = this.J, c = this.cam, giro = r => Math.atan2(-r[0], r[1]) * 180 / Math.PI, fr = giro(J.zc); this.movida = false; c.orto = v !== '3D'; c.pitch = v === 'planta' ? 90 : v === '3D' ? 28 : 0; c.yaw = v === 'lado' ? giro(V.mul(J.yc, -J.fr)) : fr;
     const q = v === '3D' && J.anc && this.r.L.find(x => x.A.b.id === this.r.act); // un anclaje se ve desde el lado de la pared en que está su chapa
     if (q) { const R = Math.PI / 180, ve = y => { const d = [Math.cos(y * R) * 0.88, Math.sin(y * R) * 0.88, 0.47]; return Math.min(0.7, V.dot(d, q.A.n)) + 0.7 * Math.abs(V.dot(d, q.A.w)) - 0.25 * this.malla.dirs.reduce((s, x) => s + Math.max(0, V.dot(d, x)), 0); }; c.yaw = Array.from({ length: 24 }, (_, i) => fr + 8 + 15 * i).reduce((a, b) => ve(b) > ve(a) + 1e-6 ? b : a); } else
+    if (v === '3D' && J.pil) { const R = Math.PI / 180, ve = y => { const d = [Math.cos(y * R), Math.sin(y * R), 0]; return (J.v.length < 2 ? 1.2 * J.v[0].s * V.dot(d, J.n) : 0) - 0.8 * J.mira * V.dot(d, J.yc) - this.malla.dirs.reduce((s, x) => s + (J.v.some(v => Math.abs(V.dot(x, V.mul(J.n, v.s))) > 0.9) ? 0 : Math.max(0, V.dot(d, x))), 0) + 0.01 * d[0]; }, g = J.so.ti === 'alma' ? 66 : 42; c.yaw = [-g, g, 180 - g, 180 + g].map(k => fr + k).reduce((a, b) => ve(b) > ve(a) + 1e-6 ? b : a); } else // desde donde menos tapan las demás vigas
     if (v === '3D' && J.vig) { const R = Math.PI / 180, ve = y => { const d = [Math.cos(y * R), Math.sin(y * R), 0]; return (J.v.length < 2 ? 1.5 * J.v[0].s * V.dot(d, J.n) : 0) - J.mira * V.dot(d, J.yc) + 0.01 * d[0]; }; c.yaw = [-42, 42, 138, 222].map(k => fr + k).reduce((a, b) => ve(b) > ve(a) + 1e-6 ? b : a); } else // desde el lado de la vigueta y de su chapa
     if (v === '3D') { const tapa = y => this.malla.dirs.reduce((s, d) => s + Math.max(0, d[0] * Math.cos(y * Math.PI / 180) + d[1] * Math.sin(y * Math.PI / 180)), 0); c.yaw = (J.mira ? J.mira > 0 ? [-38, 38] : [142, 218] : [-38, 38, 142, 218]).map(k => fr + k).reduce((a, b) => tapa(b) < tapa(a) - 1e-6 ? b : a); }
     this.encuadrar();

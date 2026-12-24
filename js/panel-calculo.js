@@ -9,9 +9,9 @@ function casosCalculo() {
   return [...hipotesisActivas(M).map(h => ({ clave: 'h' + h.id, nombre: h.nombre, tipo: 'Hipótesis', t: [[h.id, 1]] })), ...C.map((c, i) => ({ clave: 'c' + (i + 1), nombre: `${i + 1}. ${c.tipo}: ${textoComb(c)}`, tipo: c.tipo, t: c.t }))];
 }
 /* Lo que influye en los esfuerzos: todo el modelo menos la cimentación */
-const claveEstructura = () => { const d = { ...M.datos() }; delete d.cim; delete d.nombre; delete d.ace; delete d.uni; delete d.vistas; d.nudos = d.nudos.map(({ uni, cel, vig, ...n }) => n); d.barras = d.barras.map(({ ac, ani, anj, ...b }) => b); return JSON.stringify(d); };
+const claveEstructura = () => { const d = { ...M.datos() }; delete d.cim; delete d.nombre; delete d.ace; delete d.uni; delete d.vistas; d.nudos = d.nudos.map(({ uni, cel, vig, ...n }) => n); d.barras = d.barras.map(({ ac, ani, anj, vgi, vgj, ...b }) => b); return JSON.stringify(d); };
 /* Lo que influye en la cimentación: todo menos los datos de la comprobación de perfiles y de las uniones */
-const claveCimentacion = () => { const d = { ...M.datos() }; delete d.ace; delete d.uni; delete d.vistas; d.nudos = d.nudos.map(({ uni, cel, vig, ...n }) => n); d.barras = d.barras.map(({ ac, ani, anj, ...b }) => b); return JSON.stringify(d); };
+const claveCimentacion = () => { const d = { ...M.datos() }; delete d.ace; delete d.uni; delete d.vistas; d.nudos = d.nudos.map(({ uni, cel, vig, ...n }) => n); d.barras = d.barras.map(({ ac, ani, anj, vgi, vgj, ...b }) => b); return JSON.stringify(d); };
 /* Deja un cálculo recién hecho como el vigente. Lo que se estaba viendo se mantiene si sigue existiendo; la deformada pedida desde una envolvente vuelve a buscar su combinación */
 function calculado(R) {
   cal.R = R; cal.viejo = false; cal.clave = claveEstructura(); cal.error = ''; cal.cache.clear(); const hay = v => R.casos.some(c => c.tipo === v.slice(4) || c.clave === v.slice(2));

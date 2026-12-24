@@ -15,7 +15,7 @@ Lo que se dibuja y el manejo de la interfaz (ratón, menús, paneles) no lo cubr
 ## Código
 
 - Todos los `js/*.js` se cargan con `<script>` y comparten el ámbito global: **no repetir nombres de nivel superior** entre archivos. Un archivo nuevo se añade a `index.html` y a `pruebas.html`.
-- Reparto: `modelo.js` (datos y deshacer), `calculo.js` (matricial 3D), `visor.js` (3D general), `vista-union.js` (3D de una unión), `app.js` y `panel-*.js` (interfaz), `pruebas-*.js` (pruebas). El resto son módulos de cálculo por tema: `acero`, `deformada`, `uniones`, `cartelas`, `viguetas`, `celosia`, `anclajes`, `placas`, `cimentacion`, `viento`, `nieve`…
+- Reparto: `modelo.js` (datos y deshacer), `calculo.js` (matricial 3D), `visor.js` (3D general), `vista-union.js` (3D de una unión), `app.js` y `panel-*.js` (interfaz), `pruebas-*.js` (pruebas). El resto son módulos de cálculo por tema: `acero`, `deformada`, `uniones`, `cartelas`, `viguetas`, `articuladas` (vigas articuladas a pilar, sobre el cálculo de `viguetas`), `celosia`, `anclajes`, `placas`, `cimentacion`, `viento`, `nieve`…
 - Vistas por tres nudos (`vistas.js`, `panel-vistas.js`): con «Solo este plano» activo, `vis.aisla` limita el dibujo. Todo lo que se dibuje o se pueda pinchar se filtra con `vis.veNudo(id)` y `vis.veBarra(id)`.
 - Los cambios del modelo van dentro de `M.cambiar(fn)`, que guarda para deshacer y vacía `M._memo`.
 - Los módulos de cálculo no usan funciones de la interfaz: para dar formato a números, `_fx(v, d)`, no `fix`.

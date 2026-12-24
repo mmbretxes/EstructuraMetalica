@@ -1,11 +1,11 @@
 /* Uniones soldadas viga-pilar: panel, editor de nudo con su dibujo, colores en el modelo y tabla */
 'use strict';
 const une = { ids: [], error: '' }; // nudos que se están editando
-function resUniones() { if (!valido()) return null; const g = M._memo.get('uni'); if (g && g.R === cal.R) return g.v; const v = comprobarUniones(M, cal.R); v.de = new Map(v.lista.map(r => [r.id, r])); M._memo.set('uni', { R: cal.R, v }); return v; }
+const resUniones = () => valido() ? unionesDe(M, cal.R) : null;
 const viendoUniones = () => modo === 'calc' && cal.vista === 'uni';
 const geoUnion = id => nudosUnion(M).lista.find(J => J.id === id);
 /* Unión de un nudo: comprobada si hay resultados; si no, solo sus medidas */
-function unionDe(id) { const v = resUniones(); if (v) return v.de.get(id) || null; const J = geoUnion(id); return J ? { id, ...dimensionarUnion(J, [], M.nudo(id).uni, validarUni(M.uni)), sin: true } : null; }
+const unionDe = id => unionesDe(M, valido() ? cal.R : null).de.get(id) || null;
 const TXT_WP = ['sin refuerzo del alma', 'una chapa en el alma', 'dos chapas en el alma'];
 function textoRefuerzo(r) {
   const D = r.D, l = []; if (D.rs && D.ri) l.push(`chapas de continuidad de ${fmt(D.tr, 1)}`); else if (D.rs || D.ri) l.push(`${D.rs ? (r.J.tapa ? 'tapa' : 'chapa superior') : 'chapa inferior'} de ${fmt(D.tr, 1)}`);
@@ -17,7 +17,7 @@ const conPerp = J => J.alma.length + J.ver.filter(v => v.al).length > 0;
 /* Vigas de un nudo: las de las alas y, aparte, las que llegan al alma */
 const textoVigas = (J, f) => { const y = l => l.map(f).join(' y '); return [J.vigas.length ? y(J.vigas) : '', J.alma.length ? `al alma, ${y(J.alma)}` : ''].filter(Boolean).join('; '); };
 function panelUniones() {
-  const R = cal.R, U = nudosUnion(M), G = validarUni(M.uni), v = resUniones(), CE = nudosCelosia(M), hayCe = CE.lista.length + CE.otras.length > 0, hayTi = M.barras.some(b => esTirante(b.sec)), hayVi = viguetasM().lista.length > 0, mas = hayCe || hayTi || hayVi; let H = vistaCal() + `<h2>Uniones</h2><p class="sv">Vigas en I o en H soldadas a un pilar en I o en H, viguetas y correas que llegan a otra viga, nudos de las cerchas y anclajes de los tirantes, con todas las combinaciones ELU. El programa propone chapas, tornillos y soldaduras, y se cambian nudo a nudo.</p>
+  const R = cal.R, U = nudosUnion(M), G = validarUni(M.uni), v = resUniones(), CE = nudosCelosia(M), hayCe = CE.lista.length + CE.otras.length > 0, hayTi = M.barras.some(b => esTirante(b.sec)), hayVi = viguetasM().lista.length > 0, hayAr = articuladasM().lista.length > 0, mas = hayCe || hayTi || hayVi || hayAr; let H = vistaCal() + `<h2>Uniones</h2><p class="sv">Vigas en I o en H soldadas a un pilar en I o en H, vigas articuladas a un pilar, viguetas y correas que llegan a otra viga, nudos de las cerchas y anclajes de los tirantes, con todas las combinaciones ELU. El programa propone chapas, tornillos y soldaduras, y se cambian nudo a nudo.</p>
     <button class="pri ancho" data-cal="calcular">${valido() ? 'Volver a calcular' : 'Calcular y comprobar'}</button><p id="estCal" role="status" class="sv" style="margin-top:6px"></p>`;
   if (cal.error) H += `<p class="err" role="alert">${esc(cal.error)}</p>`; if (R && cal.viejo) H += '<p class="err" role="alert">Has cambiado el modelo: vuelve a calcular para comprobar.</p>';
   if (mas && U.lista.length) H += '<h3>Viga-pilar</h3>'; if (!U.lista.length) H += mas ? '' : '<p class="sv">No hay ninguna viga unida rígidamente a un pilar de acero, ni cerchas.</p>';
@@ -28,14 +28,15 @@ function panelUniones() {
     const r = unionDe(ids[0]); H += `<h3>${ids.length === 1 ? `Nudo N${ids[0]}` : `${ids.length} nudos seleccionados`}</h3>`;
     if (ids.length === 1 && r) H += `<p>${esc(nombreSeccion(r.J.base.sec))} con ${textoVigas(r.J, q => `${q.nombre} (${esc(nombreSeccion(q.b.sec))})`)}: ${estadoUnion(r)}${r.sin ? '' : `, ${pctAcero(r.eta)} %`}</p>${alzadoUnion(r, 280, 230)}${conPerp(r.J) ? lateralUnion(r, 280, 190) : ''}<p class="sv">${esc(textoRefuerzo(r)[0].toUpperCase() + textoRefuerzo(r).slice(1))} mm.${r.manda && !r.sin ? ` Manda: ${esc(r.manda.nombre.toLowerCase())}.` : ''}</p>${huecoSug(r.id)}`;
     H += `<button type="button" class="ancho" data-uniedit>${ids.length === 1 ? 'Editar el nudo…' : 'Editar estos nudos a la vez…'}</button>`;
-  } else if (U.lista.length) H += `<p class="sv" style="margin-top:8px">${sel.nudos.size ? ([...sel.nudos].some(i => geoCel(i) || geoAnc(i) || geoVig(i)) ? '' : 'En lo seleccionado no hay uniones de este tipo.') : 'Pincha un nudo, en el dibujo o en la tabla, para ver y editar su unión.'}</p>`;
-  H += bloqueViguetas() + bloqueCelosia() + bloqueAnclajes(); H += `<h3>Datos generales</h3>${U.lista.length || !hayCe ? campo('Pórticos', `<select data-ug="tras">${opc([[1, 'Sin arriostrar'], [0, 'Arriostrados']], G.tras)}</select>`) : ''}${hayVi ? campo('Viguetas', `<select data-ug="vig">${opc(Object.entries(TIPOS_VIG), G.vig)}</select>`) : ''}${campo('Acero de chapas', `<select data-ug="ac">${opc([['', U.lista.length || !hayCe ? hayCe ? 'El del pilar o cordón' : 'El del pilar' : 'El del cordón'], ...Object.keys(ACERO_PLACA)], G.ac)}</select>`)}${U.lista.length || !hayCe ? `<p class="sv">Una unión es rígida si su rigidez llega a ${G.tras ? 25 : 8}·EI/L de la viga (EN 1993-1-8 5.2.2.5). El cálculo de esfuerzos la supone siempre perfectamente rígida.</p>` : ''}`;
+  } else if (U.lista.length) H += `<p class="sv" style="margin-top:8px">${sel.nudos.size ? ([...sel.nudos].some(i => geoCel(i) || geoAnc(i) || geoVig(i) || geoArt(i)) ? '' : 'En lo seleccionado no hay uniones de este tipo.') : 'Pincha un nudo, en el dibujo o en la tabla, para ver y editar su unión.'}</p>`;
+  H += bloqueViguetas('art') + bloqueViguetas('vig') + bloqueCelosia() + bloqueAnclajes(); H += `<h3>Datos generales</h3>${U.lista.length || !hayCe ? campo('Pórticos', `<select data-ug="tras">${opc([[1, 'Sin arriostrar'], [0, 'Arriostrados']], G.tras)}</select>`) : ''}${hayAr ? campo('Vigas articuladas', `<select data-ug="art">${opc(Object.entries(TIPOS_ART), G.art)}</select>`) + (G.art === 'ang' ? '<p class="sv">A los tubos, y donde no caben los angulares, el programa pone una chapa.</p>' : '') : ''}${hayVi ? campo('Viguetas', `<select data-ug="vig">${opc(Object.entries(TIPOS_VIG), G.vig)}</select>`) : ''}${campo('Acero de chapas', `<select data-ug="ac">${opc([['', U.lista.length || !hayCe ? hayCe ? 'El del pilar o cordón' : 'El del pilar' : 'El del cordón'], ...Object.keys(ACERO_PLACA)], G.ac)}</select>`)}${U.lista.length || !hayCe ? `<p class="sv">Una unión es rígida si su rigidez llega a ${G.tras ? 25 : 8}·EI/L de la viga (EN 1993-1-8 5.2.2.5). El cálculo de esfuerzos la supone siempre perfectamente rígida.</p>` : ''}`;
   if (U.otras.length) { const c = new Map(); U.otras.forEach(o => c.set(o.por, (c.get(o.por) || 0) + 1)); H += `<details><summary>${U.otras.length} ${U.otras.length === 1 ? 'encuentro' : 'encuentros'} de otro tipo, sin comprobar</summary>${[...c].sort((a, b) => b[1] - a[1]).map(([t, n]) => `<p class="sv">${n}: la viga ${esc(t).replace(/^la viga /, '').replace(/^el pilar/, 'llega a un pilar, pero $&').replace(/^hay /, 'coincide: hay ')}.</p>`).join('')}</details>`; }
   return H;
 }
 
 /* ---------- Dibujo ---------- */
 const colUnion = (r, z, base) => { const e = r.sin ? 0 : Math.max(...[z].flat().map(k => r.zonas[k] || 0)); return e > 1.0001 ? '#e57368' : e > 0.9 ? '#f0c060' : base; };
+const sinCompr = (J, v) => nudosArticulados(M).hechas.has(v.b.id + '/' + (v.b.i === J.id ? 0 : 1)) ? 'articulada, aparte' : 'sin comprobar'; // lo que se dibuja y no se comprueba con las vigas rígidas
 const NEGRO_SOLD = '#17232e', _svgUnion = (J, W, H, t) => `<svg class="dg" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${t} de N${J.id}"><defs><marker id="fl${J.id}" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" fill="#607d8b"/></marker></defs>`;
 /* Escala común de los dibujos: de milímetros a píxeles, con polígonos, líneas, textos y flechas */
 function lienzoUnion(J, W, H, x0, x1, y0, y1, m, m2 = m) {
@@ -88,7 +89,7 @@ function alzadoUnion(r, W = 520, H = 460, cotas = false) {
   J.ver.filter(v => v.al).forEach(v => { if (delante(v)) for (const P of v.pol) s += pol(P, '#eceff1', '#90a4ae', 1, TRAZOS); else oculta(v); }); J.alma.forEach((v, i) => { if (delante(v)) s += seccionPerp(r, i, L); });
   if (cotas) {
     const t = L.txt, fl = L.fl, perp = [...J.alma, ...J.ver.filter(v => v.al)]; let fila = Y(tb) + (perp.length ? 20 : 0); s += t(X(0), Y(aba) + 16, `${nombreSeccion(J.base.sec)}`);
-    lados.forEach(v => { const x = X(v.s * (hc / 2 + vuelo * 0.55)), y = Y((v.sup + (v.inf0 ?? v.inf)) / 2 + v.tan * vuelo * 0.55) + 4; s += t(x, y, rotuloViga(v)); if (v.por) s += t(x, y + 15, 'sin comprobar'); });
+    lados.forEach(v => { const x = X(v.s * (hc / 2 + vuelo * 0.55)), y = Y((v.sup + (v.inf0 ?? v.inf)) / 2 + v.tan * vuelo * 0.55) + 4; s += t(x, y, rotuloViga(v)); if (v.por) s += t(x, y + 15, sinCompr(J, v)); });
     const pon = c => { s += t(X(0), fila, c); fila += 15; }; perp.filter(delante).forEach(v => pon(`${v.nombre}, delante`)); perp.filter(v => !delante(v)).forEach(v => pon(`${v.nombre}, detrás`));
     if (N.length) { const n = N[N.length - 1], tx = `${N.length > 1 ? 'chapas' : n.a ? 'chapa' : J.tapa ? 'tapa' : 'chapa'} de ${fmt(D.tr, 1)}`; if (perp.length) pon(tx); else { const x = X(n.s * -xi * 0.35), y = Y(n.t - n.tan * (q.tf + 1.35 * xi)); s += fl([X(0), y + 40], [x, y + D.tr / 2 * e + 2]) + t(X(0), y + 53, tx); } }
     if (D.wp) { const c = `alma ${D.wp > 1 ? '2 × ' : '+ '}${fmt(D.wt, 1)}`; if (perp.length) pon(c); else s += t(X(0), Y((tm + tb) / 2) - 8, c); } if (D.dg) s += t(X(0), Y((tm + tb) / 2) + 22, `diagonal ${fmt(D.dt, 1)}`);
@@ -115,7 +116,7 @@ function lateralUnion(r, W = 520, H = 300, cotas = false) {
   });
   s += L.lin([[0, aba], [0, arr]], '#cfd8dc', 0.7, ' stroke-dasharray="8 3 2 3"');
   if (cotas) {
-    s += L.txt(X(0), Y(aba) + 16, nombreSeccion(J.base.sec)); perp.forEach(v => { const x = X(lado(v) * (B + vuelo * 0.5)), y = Y((v.sup + v.inf) / 2 + v.tan * vuelo * 0.5) + 4; s += L.txt(x, y, rotuloViga(v)); if (v.por) s += L.txt(x, y + 15, 'sin comprobar'); });
+    s += L.txt(X(0), Y(aba) + 16, nombreSeccion(J.base.sec)); perp.forEach(v => { const x = X(lado(v) * (B + vuelo * 0.5)), y = Y((v.sup + v.inf) / 2 + v.tan * vuelo * 0.5) + 4; s += L.txt(x, y, rotuloViga(v)); if (v.por) s += L.txt(x, y + 15, sinCompr(J, v)); });
     J.alma.forEach((v, i) => {
       const k = lado(v), w = D.w[i], x = X(k * (B + vuelo * 0.5)), yb = Y(v.inf + v.tan * vuelo * 0.5), pt = D.ri ? [X(k * (w2 + D.bst + 4)), Y(v.inf) + 3] : [X(k * (w2 + pieSold(w.af))) + k * 3, Y(v.inf) + 4], an = a => [D.rs, D.ri][a] ? 'a tope' : `a = ${fmt(w.af, 1)}`;
       s += L.fl([x, yb + 22], pt) + L.txt(x, yb + 35, D.rs && D.ri ? 'alas a tope' : D.rs || D.ri ? `ala de arriba ${an(0)}` : `alas ${an(0)}`) + (D.rs + D.ri === 1 ? L.txt(x, yb + 50, `ala de abajo ${an(1)}`) : '') + L.txt(x, yb + (D.rs + D.ri === 1 ? 65 : 50), `alma a = ${fmt(w.aw, 1)}`);
@@ -177,9 +178,9 @@ function montarVista3D(r) {
   u3.caja.querySelector('.uni3dVer').innerHTML = [...u3.vis.malla.barras].map(([i, t]) => `<label><input type="checkbox" data-u3v="${i}"${u3.vis.fuera.has(i) ? '' : ' checked'}>${t}</label>`).join('');
 }
 const rotuloGrande = () => { u3.caja.querySelector('[data-u3=grande]').textContent = u3.grande ? 'Reducir' : 'Ampliar'; };
-function abrirUnion(ids, cel = !ids.some(geoUnion)) { une.cel = cel; une.ids = ids.filter(cel === 'vig' ? geoVig : cel === 'anc' ? geoAnc : cel ? geoCel : geoUnion); une.error = ''; if (!une.ids.length) return; pintarUnion(); const d = $('#dUnion'); if (!d.open) d.showModal(); d.scrollTop = 0; }
+function abrirUnion(ids, cel = !ids.some(geoUnion)) { une.cel = cel; une.ids = ids.filter(cel === 'vig' ? geoVig : cel === 'art' ? geoArt : cel === 'anc' ? geoAnc : cel ? geoCel : geoUnion); une.error = ''; if (!une.ids.length) return; pintarUnion(); const d = $('#dUnion'); if (!d.open) d.showModal(); d.scrollTop = 0; }
 function pintarUnion() {
-  if (une.cel === 'vig') return pintarViguetas(); if (une.cel === 'anc') return pintarAnclajes(); if (une.cel) return pintarCelosia();
+  if (une.cel === 'vig' || une.cel === 'art') return pintarViguetas(); if (une.cel === 'anc') return pintarAnclajes(); if (une.cel) return pintarCelosia();
   const d = $('#dUnion'); une.ids = une.ids.filter(geoUnion); if (!une.ids.length) { if (d.open) d.close(); return; }
   const id = une.ids[0], r = unionDe(id), { J, D } = r, uno = une.ids.length === 1, us = une.ids.map(i => M.nudo(i).uni || {}), val = k => { const x = comun(us, u => u[k] ?? null); return x === null ? '' : fmt(x, 1); }, varios = k => comun(us, u => u[k] ?? '') === null;
   const lista = (k, t, l, auto) => campo(t, `<select data-un="${k}" data-k="un${k}">${varios(k) ? '<option value="*" selected>Varios</option>' : ''}${opc([['', `Automático: ${auto}`], ...l], comun(us, u => u[k] ?? '') ?? '')}</select>`), caja = (k, t, auto, no) => `<label class="campo cota"><span>${t}</span><input data-un="${k}" data-k="un${k}" inputmode="decimal" value="${val(k)}" placeholder="${no ? '–' : fmt(auto, 1)}"${no ? ' disabled' : ''}></label>`, sino = [[1, 'Sí'], [0, 'No']], sn = x => x ? 'sí' : 'no';
@@ -218,7 +219,7 @@ $('#pCal').addEventListener('click', e => {
 $('#pCal').addEventListener('change', e => { const k = e.target.dataset.ug; if (k) hacer(() => { M.uni = validarUni({ ...M.uni, [k]: k === 'tras' ? +e.target.value : e.target.value }); }); });
 
 function tablaUniones() {
-  const v = resUniones(); if (!v) return `<p class="vacio">${cal.viejo ? 'Los resultados ya no valen: vuelve a calcular.' : 'Todavía no hay resultados. Pulsa Calcular en la fase Cálculo.'}</p>`; const tc = tablaViguetas() + tablaCelosia() + tablaAnclajes(); if (!v.lista.length) return tc || '<p class="vacio">No hay vigas unidas rígidamente a un pilar de acero, ni viguetas, nudos de cercha o tirantes que se comprueben.</p>';
+  const v = resUniones(); if (!v) return `<p class="vacio">${cal.viejo ? 'Los resultados ya no valen: vuelve a calcular.' : 'Todavía no hay resultados. Pulsa Calcular en la fase Cálculo.'}</p>`; const tc = tablaViguetas('art') + tablaViguetas('vig') + tablaCelosia() + tablaAnclajes(); if (!v.lista.length) return tc || '<p class="vacio">No hay vigas unidas a un pilar de acero, ni viguetas, nudos de cercha o tirantes que se comprueben.</p>';
   return `<table><thead><tr><th>Nudo</th><th>Pilar</th><th>Vigas</th><th>Refuerzos (mm)</th><th class="n">Garganta alas</th><th class="n">M (kN·m)</th><th class="n">Mj,Rd (kN·m)</th><th>Rigidez</th><th class="n">Máximo</th><th>Manda</th><th>Estado</th></tr></thead><tbody>${[...v.lista].sort((a, b) => b.eta - a.eta).map(r => `<tr data-n="${r.id}"${sel.nudos.has(r.id) ? ' class="sel"' : ''}><td>N${r.id}</td><td>${esc(nombreSeccion(r.J.base.sec))}</td><td>${textoVigas(r.J, q => `${q.nombre} ${esc(nombreSeccion(q.b.sec))}`)}</td><td>${esc(textoRefuerzo(r))}${M.nudo(r.id).uni ? ' (fijado)' : ''}</td><td class="n">${[...new Set([...r.D.v.map(q => r.D.sa ? 'a tope' : fmt(q.af, 1)), ...r.D.w.map(q => r.D.rs && r.D.ri ? 'a tope' : fmt(q.af, 1))])].join(' / ')}</td><td class="n">${r.vigas.map(q => fix(Math.abs(q.M) / 1e6, 1)).join(' / ')}</td><td class="n">${r.vigas.map(q => fix(q.MRd / 1e6, 1)).join(' / ')}</td><td>${[...new Set(r.vigas.map(q => q.clase))].join(' / ')}</td><td class="n"><b>${pctAcero(r.eta)} %</b></td><td title="${esc(r.manda ? r.manda.val : '')}">${r.manda ? `${esc(r.manda.nombre)}${r.manda.comb ? ` (comb. ${numComb(r.manda.comb)})` : ''}` : '–'}</td><td>${estadoUnion(r)}</td></tr>`).join('')}</tbody></table>${tc}`;
 }
 
@@ -226,7 +227,7 @@ function tablaUniones() {
 vis.extras = () => { const v = viendoUniones() && resUniones(); return [...cartelasVisor(), ...anclajesVisor(), ...viguetasVisor(), ...(v ? [...v.lista.filter(r => todasUnion(r.J).some(q => vis.veBarra(q.b.id))).flatMap(solidosUnion), ...resCelosia().lista.filter(r => r.J.br.some(q => vis.veBarra(q.b.id))).flatMap(solidosCelosia)] : [])]; };
 const _capaUniones = vis.capaCalculo;
 vis.capaCalculo = function (g, lin, txt) {
-  if (!viendoUniones()) return _capaUniones.call(this, g, lin, txt); const v = resUniones(); if (!v) return; const de = new Map(); for (const r of [...v.lista, ...resViguetas().lista, ...resCelosia().lista, ...resAnclajes().lista]) { const a = de.get(r.id); if (!a || (a.cumple && !r.cumple) || (a.cumple === r.cumple && r.eta > a.eta)) de.set(r.id, r); } const l = [...de.values()].filter(r => vis.veNudo(r.id)), pocas = l.length <= 60; // si en un nudo hay dos uniones, manda la peor
+  if (!viendoUniones()) return _capaUniones.call(this, g, lin, txt); const v = resUniones(); if (!v) return; const de = new Map(); for (const r of [...v.lista, ...resViguetas().lista, ...articuladasM().lista, ...resCelosia().lista, ...resAnclajes().lista]) { const a = de.get(r.id); if (!a || (a.cumple && !r.cumple) || (a.cumple === r.cumple && r.eta > a.eta)) de.set(r.id, r); } const l = [...de.values()].filter(r => vis.veNudo(r.id)), pocas = l.length <= 60; // si en un nudo hay dos uniones, manda la peor
   for (const r of l) { const q = vis.proyectar(r.J.O); if (!q) continue; const c = !r.cumple ? '#c62828' : r.eta > 0.9 ? '#b26a00' : '#2e7d32'; g.beginPath(); g.arc(q[0], q[1], 8, 0, 7); g.strokeStyle = c; g.lineWidth = 2.5; g.stroke(); if (pocas || !r.cumple || sel.nudos.has(r.id)) txt(`${pctAcero(r.eta)} %`, q[0], q[1] + 18, c, 'center'); }
   txt('Uniones · rojo: no cumple · ámbar: más del 90 % · verde: cumple', 120, 20, '#37474f');
 };

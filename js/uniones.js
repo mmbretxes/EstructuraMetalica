@@ -4,8 +4,8 @@
    J.vigas son las que llegan a las alas; J.alma, las perpendiculares, que llegan al alma; J.ver, las que solo se dibujan (articuladas o de otro perfil).
    n.uni guarda lo que fija el usuario en un nudo; lo que falta lo propone el programa */
 'use strict';
-const UNI_DEF = () => ({ tras: 1, ac: '', vig: 'sol' }); // tras: 1 pórtico traslacional (rígida si S ≥ 25·EI/L), 0 arriostrado (8·EI/L); ac: acero de las chapas ('' el del pilar); vig: cómo se unen las viguetas a su jácena
-const validarUni = u => ({ tras: u && u.tras === 0 ? 0 : 1, ac: u && ACERO_PLACA[u.ac] ? u.ac : '', vig: u && TIPOS_VIG[u.vig] ? u.vig : 'sol' });
+const UNI_DEF = () => ({ tras: 1, ac: '', vig: 'sol', art: 'sol' }); // tras: 1 pórtico traslacional (rígida si S ≥ 25·EI/L), 0 arriostrado (8·EI/L); ac: acero de las chapas ('' el del pilar); vig: cómo se unen las viguetas a su jácena
+const validarUni = u => ({ tras: u && u.tras === 0 ? 0 : 1, ac: u && ACERO_PLACA[u.ac] ? u.ac : '', vig: u && TIPOS_VIG[u.vig] ? u.vig : 'sol', art: u && TIPOS_VIG[u.art] ? u.art : 'sol' });
 const ESP_UNI = [6, 8, 10, 12, 15, 20, 25, 30, 40];
 const RANGO_UNI = { tr: [5, 60], wt: [4, 40], dt: [5, 60], af: [3, 30], aw: [3, 30], ar: [3, 30], pf: [3, 30], pw: [3, 30] };
 /* rs, ri: chapas de continuidad arriba y abajo (0 o 1); wp: chapas de refuerzo del alma (0, 1 o 2); dg: rigidizador diagonal (0 o 1); rp: chapas en la viga, en la punta de la cartela (0 o 1); tr, wt, dt: sus grosores;
@@ -20,10 +20,12 @@ function validarUnionNudo(u) {
 /* Nudos con unión calculable y número de encuentros de acero de otro tipo: {lista: [J], otras: [{n, b, por}]} */
 function nudosUnion(m) {
   const k = 'nudosUnion'; if (m._memo && m._memo.has(k)) return m._memo.get(k); const EN = encuentros(m), lista = [], otras = [], C = candidatosCelosia(m), cel = new Map([...C.lista.map(J => [J.id, { col: J.col && !J.suelta, bs: new Set([...J.cor, ...J.br].map(v => v.b.id)) }]), ...C.otras.map(o => [o.n, { col: true, bs: new Set(o.bs) }])]); // las barras de una cercha van aparte
-  const VG = nudosViga(m); VG.hechas = new Set(VG.lista.flatMap(J => J.v.map(v => v.b.id + '/' + v.lado))); // las que llegan a otra viga se comprueban aparte
+  const VG = nudosViga(m); VG.hechas = new Set(VG.lista.flatMap(J => J.v.map(v => v.b.id + '/' + v.lado))); // las que llegan a otra viga se comprueban aparte, y las articuladas a un pilar también
+  const AR = nudosArticulados(m);
   for (const [id, info] of EN.nudos) {
-    const eje = b => ejesLocales(m.pos(b.i), m.pos(b.j), b.giro), hacia = b => V.mul(eje(b).x, b.i === id ? 1 : -1), P = info.pasa.map(q => m.barra(q)), cort = info.cortadas.map(([q, c]) => ({ b: m.barra(q), c })).filter(q => q.b.sec.mat === 'acero');
-    const ab = P.find(b => hacia(b)[2] < -0.8), ar = P.find(b => hacia(b)[2] > 0.8), base = ab || ar, vigas = [], alma = [], ver = [], ce = cel.get(id), fuera = (b, por) => { if (!ce || !ce.bs.has(b.id)) otras.push({ n: id, b: b.id, por }); };
+    const eje = b => ejesLocales(m.pos(b.i), m.pos(b.j), b.giro), hacia = b => V.mul(eje(b).x, b.i === id ? 1 : -1), P = [...info.pasa, ...(info.inglete ? [info.inglete] : [])].map(q => m.barra(q)), cort = info.cortadas.map(([q, c]) => ({ b: m.barra(q), c })).filter(q => q.b.sec.mat === 'acero');
+    const ab = P.find(b => hacia(b)[2] < -0.8), ar = P.find(b => hacia(b)[2] > 0.8), base = ab || ar, vigas = [], alma = [], ver = [], ce = cel.get(id), fuera = (b, por) => { const k = b.id + '/' + (b.i === id ? 0 : 1); if ((!ce || !ce.bs.has(b.id)) && !AR.hechas.has(k)) otras.push({ n: id, b: b.id, por: AR.por.get(k) || por }); };
+    if (info.modo === 'ejes') { const L = m.barras.filter(b => (b.i === id || b.j === id) && b.sec.mat === 'acero' && !esTirante(b.sec)); if (L.some(b => Math.abs(hacia(b)[2]) > 0.8)) L.filter(b => Math.abs(hacia(b)[2]) <= 0.8).forEach(b => fuera(b, 'llega a un nudo puesto sin recortar, y así no se comprueba')); continue; }
     if (ce && !ce.col) { cort.forEach(q => fuera(q.b, 'llega a un nudo de cercha')); continue; }
     if (!base || base.sec.mat !== 'acero') { cort.forEach(q => { const k = q.b.id + '/' + (q.b.i === id ? 0 : 1); if (!VG.hechas.has(k)) fuera(q.b, base ? 'el pilar no es de acero' : VG.por.get(k) || 'no llega a un pilar'); }); continue; }
     if (!FAM_I.includes(base.sec.tipo) || base.sec.doble) { cort.forEach(q => fuera(q.b, 'el pilar no es un perfil en I o en H simple')); continue; }
@@ -34,12 +36,13 @@ function nudosUnion(m) {
       if (por || rep) fuera(b, por || rep); if (rep || (por && (!recta || Math.abs(v[2]) > 0.8))) continue;
       // nivel de su eje en la cara del ala o del alma, y su sección vista de frente: [[x, t]]
       const o = V.mul(EN.desf.get(b.id) || [0, 0, 0], 1000), si = V.dot(v, up), l = ((al ? d.q.tw : H) / 2 - s * V.dot(o, n)) / co, te = V.dot(o, up) + l * si, z = m.pieza(b.id), xo = V.dot(o, otro), pol = geometriaSeccion(b.sec, 4).map(g => g.ext.map(([y, w]) => [xo + y * V.dot(f.y, otro) + w * V.dot(f.z, otro), te + (y * V.dot(f.y, up) + w * V.dot(f.z, up)) / co])), ts = pol.flat().map(q => q[1]);
-      const w = { b, al, lado, cara: c, s, co, tan: si / co, xo, pol, sup: Math.max(...ts), inf: Math.min(...ts), dentro: al && c * 1000 < d.q.b / 4, nombre: 'B' + z.id, por }; if (por) { ver.push(w); continue; }
+      const w = { b, al, lado, enr: enraseDe(m, b), cara: c, s, co, tan: si / co, xo, pol, sup: Math.max(...ts), inf: Math.min(...ts), dentro: al && c * 1000 < d.q.b / 4, nombre: 'B' + z.id, por }; if (por) { ver.push(w); continue; }
       const g = datosAcero(b.sec); L.push({ ...w, d: g, h: g.q.h / co, tf: g.q.tf / co, tfi: g.q.tf / co, z: (g.q.h - g.q.tf) / co, te, sup: te + g.q.h / 2 / co, inf: te - g.q.h / 2 / co, inf0: te - g.q.h / 2 / co, zs: Math.sign(V.dot(f.z, up)), L: m.largo(z) * 1000 }); if (!al && cartelaDe(b, lado)) ponerCartela(m, L[L.length - 1], cartelaDe(b, lado));
     }
     if (!vigas.length && !alma.length) continue;
     // remate del pilar: altura de su final en cada punto del alma, o Infinity si sigue hacia arriba
     const q = !ar && ab ? corteDe(m, ab, ab.i === id ? 0 : 1) : null, O = m.pos(id), fin = ar ? () => Infinity : x => q && Math.abs(V.dot(q.n, up)) > 0.1 ? -V.dot(q.n, V.sub(V.add(O, V.mul(zc, x / 1000)), q.p)) / V.dot(q.n, up) * 1000 : 0;
+    const dq = info.inglete && ab && ar ? hacia(ar) : null; if (dq) for (const v of [...vigas, ...alma]) Object.assign(v, huecoQuiebro(dq, V.mul(v.al ? e.y : zc, v.s), up, v.al ? zc : e.y, (v.al ? d.q.tw : H) / 2, [v.inf, v.sup]));
     lista.push({ id, base, d, ab, ar, up, zc, yc: e.y, O, fin, tapa: !ar, fr, vigas: vigas.sort((a, b) => a.s - b.s), alma: alma.sort((a, b) => a.s - b.s), ver, nombre: m.nombreBarra(base.id) });
   }
   const R = { lista, otras }; if (m._memo) m._memo.set(k, R); return R;
@@ -50,11 +53,18 @@ const fuerzasAlas = (v, f) => { const a = (v.te - v.inf - v.tfi / 2) / v.z; retu
 /* Uniones iguales: mismos perfiles, niveles e inclinación, sin importar el lado */
 const firmaViga = v => JSON.stringify([v.b.sec, Math.round(v.sup), Math.round(v.inf0), v.tan.toFixed(2)]), firmaUnion = J => JSON.stringify([J.base.sec, !!J.ab, J.tapa, ...[J.vigas, J.alma].map(l => l.map(firmaViga).sort())]); // sin contar las cartelas
 
+/* Pilar que cambia de dirección en el nudo: lo que la cara del tramo de arriba, con dirección d, se mete (+) o se separa (−) de la de abajo, y lo que se va de lado, en mm, en las alturas ts.
+   s: hacia la viga; yc: a través; x0: de la cara al eje. En la cara que se aleja, la de abajo sigue un poco por encima del nudo, hasta el corte entre los dos tramos */
+function huecoQuiebro(d, s, up, yc, x0, ts) {
+  const n = V.norm(V.sub(s, V.mul(d, V.dot(s, d)))), l = ts.map(t => t <= 0 ? [0, 0] : [(x => V.dot(up, n) > 0 ? Math.min(0, x) : x)((x0 - t * V.dot(up, n)) / V.dot(s, n) - x0), Math.abs(t * V.dot(d, yc) / V.dot(d, up))]); return { bies: l.map(q => q[0]).reduce((a, b) => Math.abs(b) > Math.abs(a) ? b : a), lad: Math.max(...l.map(q => q[1])) };
+}
+const avisoBies = (nj, v, que = 'cortarlo') => `${nj} cambia de dirección a la altura de ${v.nombre}: ${[Math.abs(v.bies) > 3 ? `su cara ${v.bies > 0 ? 'se mete' : 'se separa'} ${_fx(Math.abs(v.bies), 0)} mm respecto a un extremo recto, y hay que ${que} al bies` : '', v.lad > 3 ? `se va ${_fx(v.lad, 0)} mm de lado` : ''].filter(Boolean).join('; ')}.${v.enr === 'sup' ? '' : ' Se evita enrasando la viga por su cara superior.'}`;
+
 /* ---------- Esfuerzos ---------- */
-/* Fuerza que la barra hace sobre el nudo, en N, y flector en su plano fuerte, en la sección a «cara» metros del nudo */
+/* Fuerza F y momento Mo que la barra hace sobre el nudo, en N y N·mm, y sus esfuerzos, en la sección a «cara» metros del nudo */
 function _alNudo(R, b, lado, c, cara) {
   if (!R._deB) R._deB = new Map(R.P.E.map(e => [e.b.id, e])); const e = R._deB.get(b.id), x = Math.max(0, Math.min(e.L, lado ? e.L - (cara - e.br[1]) : cara - e.br[0])), S = esfuerzosEn(e, c.F[e.k], _cargasCaso(e, c), x), k = lado ? -1e3 : 1e3;
-  return { F: [0, 1, 2].map(i => k * (S[0] * e.R[0][i] + S[1] * e.R[1][i] + S[2] * e.R[2][i])), N: S[0] * 1e3, My: S[4] * 1e6, Mz: S[5] * 1e6 };
+  const g = (a, f) => [0, 1, 2].map(i => f * (S[a] * e.R[0][i] + S[a + 1] * e.R[1][i] + S[a + 2] * e.R[2][i])); return { F: g(0, k), Mo: g(3, k * 1e3), N: S[0] * 1e3, T: S[3] * 1e6, My: S[4] * 1e6, Mz: S[5] * 1e6 };
 }
 /* Todas las ELU: N (a tracción) y V perpendicular y paralelo al pilar; M positivo si tracciona el ala de arriba; hu y hl, empujes horizontales de los pilares sobre el nudo. En w, hu2 y hl2, lo mismo para las vigas perpendiculares */
 const esfuerzosUnion = (J, R) => R.casos.filter(c => c.tipo === 'ELU').map(c => {
@@ -103,6 +113,7 @@ function evaluarUnion(J, D, Fz, gen) {
   const alma = (be, bt, t, kw) => { const om = omegaUnion(bt, be * t / Av), l = 0.932 * Math.sqrt(be * dc * fy / (E_AC * t * t)), ro = l <= 0.72 ? 1 : (l - 0.2) / (l * l); return { om, ro, R: om * kw * be * t * f0, Rp: om * kw * ro * be * t * fy / GM1_AC }; };
   const resiste = (g, a, bt, kw, comp) => { const A = g.alas[a], w = alma(A.be, bt, comp ? tc : tt, comp ? kw : 1), sin = comp ? Math.min(w.R, w.Rp) : w.R; return { ...w, sin, con: rst[a] ? Math.max(sin, comp ? Math.min(w.R + Rst, Nb) : w.R + Rst) : sin }; };
   J.vigas.forEach((v, i) => { if (!v.ca) return; comprobarCartela(v, i, D.v[i], D.rp, Fz, pon); if (v.ca.corta) avisos.add(`La cartela de ${v.nombre} se queda en ${_fx(v.ca.L, 0)} mm, el 45 % de la luz.`); });
+  for (const v of todasUnion(J)) if (Math.abs(v.bies || 0) > 3 || v.lad > 3) avisos.add(avisoBies(J.nombre, v));
   const perp = perpUnion(J, D, gen, pon, avisos, mz, Rst);
   for (const c of Fz) {
     const prin = [null, null], T = c.v.map((f, i) => fuerzasAlas(J.vigas[i], f)), sg = J.vigas.map(v => v.s), su = a => T.reduce((s, t, i) => s + sg[i] * t[a], 0), Vu = c.hu + su(0), Vl = -(c.hl + su(1)), Vr = Math.abs(J.ab ? (Vu + Vl) / 2 : Vu);
@@ -211,13 +222,18 @@ function dimensionarUnion(J, Fz, u, gen) {
     if (J.tapa && !rs) continue; // en la cabeza del pilar, siempre una tapa
     if (J.alma.length && !(rs && ri)) continue; // con vigas empotradas al alma, siempre chapas a la altura de sus dos alas
     const c = { rs: u.rs ?? rs, ri: u.ri ?? ri, wp: u.wp ?? wp, dg: u.dg ?? dg }, k = Object.values(c).join(); if (vistos.has(k)) continue; vistos.add(k);
-    if (J.alma.length && dg && !u.dg) continue; // la diagonal ocuparía el sitio de la viga perpendicular
+    if ((J.alma.length || J.ver.some(v => v.al)) && dg && !u.dg) continue; // la diagonal ocuparía el sitio de la viga perpendicular
     let tr0 = 0; for (const tr of J.alma.length && (c.rs || c.ri) && !u.tr ? [0, ...ESP_UNI] : [0]) for (const dt of c.dg && !u.dt ? ESP_UNI : [0]) { if (tr && tr <= tr0) continue; const D = medidasUnion(J, { ...c, dt, tr }, u, gen); if (!tr) tr0 = D.tr; // con vigas perpendiculares, chapas más gruesas si hacen falta
       if (dt && dt < D.bst / (14 * D.eps)) continue; const e = evaluarUnion(J, D, Fz, gen); const p = Math.max(1.0001, ...e.comp.filter(q => !ajeno.has(q.id)).map(q => q.eta)); if (!mejor || p < mejor.p - 1e-9 || (p < mejor.p + 1e-9 && e.eta < mejor.e.eta - 1e-9)) mejor = { D, e, p }; if (e.cumple) return { J, D, ...e }; if (!e.comp.some(q => chapas.has(q.id) && q.eta > 1.0001)) tr0 = 99; }
   }
   return { J, D: mejor.D, ...mejor.e };
 }
 function comprobarUniones(m, R) { const { lista, otras } = nudosUnion(m), gen = validarUni(m.uni), l = lista.map(J => ({ id: J.id, ...dimensionarUnion(J, esfuerzosUnion(J, R), m.nudo(J.id).uni, gen) })); momentosSemi(R, l); return { otras, lista: l }; }
+/* Las mismas, guardadas mientras no cambie el modelo, y con su nudo: de. Sin R, solo sus medidas */
+function unionesDe(m, R) {
+  const k = R ? 'uni' : 'uni0', g = m._memo && m._memo.get(k); if (g && g.R === R) return g.v; const v = R ? comprobarUniones(m, R) : { otras: nudosUnion(m).otras, lista: nudosUnion(m).lista.map(J => ({ id: J.id, ...dimensionarUnion(J, [], m.nudo(J.id).uni, validarUni(m.uni)), sin: true })) };
+  v.de = new Map(v.lista.map(r => [r.id, r])); if (m._memo) m._memo.set(k, { R, v }); return v;
+}
 /* Momento en cada extremo contando con lo que ceden, a la vez, todas las uniones que no llegan a rígidas. Cada una es un muelle S entre la viga y el
    nudo, que gira φ = M/S. Con g, el momento que da en un muelle el giro unidad de otro en la estructura completa: M = M0 + g·M/S. Así entra también lo que
    gira el pilar. S es la rigidez inicial hasta 2/3 de Mj,Rd y la mitad por encima (EN 1993-1-8 5.1.2). Deja en cada viga Mr, el momento así reducido */
