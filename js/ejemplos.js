@@ -116,7 +116,7 @@ function ejemploNaveAtornillada(S = {}) {
 /* Nave de 12 × 10 m con tres pórticos y cercha a dos aguas apoyada en los pilares. doble: barras de dos angulares; si no, de IPN */
 function ejemploNaveCercha(doble, S = {}, ats = doble ? [4, 8] : [2, 4, 6, 8, 10]) {
   const m = new Modelo(), s = 8, L = 12; S = { ...SECS_NAVE(), pil: _perfil('HEB', 'HEB 200'), cor: _perfil('IPE', 'IPE 140'), ata: _perfil('SHS', '□100×100×4'), tir: _redondo(16), has: _perfil('HEB', 'HEB 120'), hor: _perfil('SHS', '□80×80×4'),
-    ...(doble ? { sup: _doble('L', 'L 80×8', s), inf: _doble('L', 'L 60×6', s), mon: _doble('L', 'L 40×4', s), dia: _doble('L', 'L 50×5', s) } : { sup: _perfil('IPN', 'IPN 160'), inf: _perfil('IPN', 'IPN 160'), mon: _perfil('IPN', 'IPN 80'), dia: _perfil('IPN', 'IPN 140') }), ...S };
+    ...(doble ? { sup: _doble('L', 'L 80×8', s), inf: _doble('L', 'L 60×6', s), mon: _doble('L', 'L 40×4', s), dia: _doble('L', 'L 50×5', s) } : { sup: _perfil('IPN', 'IPN 180'), inf: _perfil('IPN', 'IPN 180'), mon: _perfil('IPN', 'IPN 80'), dia: _perfil('IPN', 'IPN 140') }), ...S };
   m.cambiar(() => {
     _naveEjemplo(m, doble ? 'Nave con cercha de dobles angulares' : 'Nave con cercha de perfiles IPN', { luces: [L], alturas: [5, 5], cub: 'c:pratt2', h: 1.2, paso: 2, porticos: 3, sep: 5, intereje: 2 }, S, [4, 8], () => 5);
     // la cercha descansa en los pilares: los extremos de los dos cordones, articulados

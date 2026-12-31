@@ -14,8 +14,8 @@ Lo que se dibuja y el manejo de la interfaz (ratón, menús, paneles) no lo cubr
 
 ## Código
 
-- Todos los `js/*.js` se cargan con `<script>` y comparten el ámbito global: **no repetir nombres de nivel superior** entre archivos. Un archivo nuevo se añade a `index.html` y a `pruebas.html`.
-- Reparto: `modelo.js` (datos y deshacer), `calculo.js` (matricial 3D), `visor.js` (3D general), `vista-union.js` (3D de una unión), `app.js` y `panel-*.js` (interfaz), `pruebas-*.js` (pruebas). El resto son módulos de cálculo por tema: `acero`, `deformada`, `uniones`, `cartelas`, `viguetas`, `articuladas` (vigas articuladas a pilar, sobre el cálculo de `viguetas`), `testa` (viga-pilar con chapa de testa, dentro de `uniones`), `empalmes` (cumbreras y empalmes de vigas, soldados o con chapas de testa, dentro de `uniones`: son uniones sin pilar, con `J.emp`), `celosia`, `anclajes`, `placas`, `cimentacion`, `viento`, `nieve`…
+- Todos los `js/*.js` se cargan con `<script>` y comparten el ámbito global: **no repetir nombres de nivel superior** entre archivos (de dos funciones iguales queda la última, sin avisar; `pruebas.py` lo comprueba). Un archivo nuevo se añade a `index.html` y a `pruebas.html`.
+- Reparto: `modelo.js` (datos y deshacer), `calculo.js` (matricial 3D), `visor.js` (3D general), `vista-union.js` (3D de una unión), `app.js` y `panel-*.js` (interfaz), `pruebas-*.js` (pruebas). El resto son módulos de cálculo por tema: `acero`, `deformada`, `uniones`, `cartelas`, `viguetas`, `articuladas` (vigas articuladas a pilar, sobre el cálculo de `viguetas`), `testa` (viga-pilar con chapa de testa, dentro de `uniones`), `empalmes` (cumbreras y empalmes de vigas, soldados o con chapas de testa, dentro de `uniones`: son uniones sin pilar, con `J.emp`), `celosia` (nudos de cercha), `cercha-pilar` (apoyo de la cercha en su pilar, dentro de `celosia`: `J.lat`, con cartela al costado, y `r.lados`, un resultado por cada cercha que llega; `J.cab`, sobre la cabeza del pilar, y `r.K`, sus chapas y tornillos), `anclajes`, `placas`, `cimentacion`, `viento`, `nieve`…
 - Vistas por tres nudos (`vistas.js`, `panel-vistas.js`): con «Solo este plano» activo, `vis.aisla` limita el dibujo. Todo lo que se dibuje o se pueda pinchar se filtra con `vis.veNudo(id)` y `vis.veBarra(id)`.
 - Los cambios del modelo van dentro de `M.cambiar(fn)`, que guarda para deshacer y vacía `M._memo`.
 - Los módulos de cálculo no usan funciones de la interfaz: para dar formato a números, `_fx(v, d)`, no `fix`.
@@ -31,12 +31,13 @@ Lo que se dibuja y el manejo de la interfaz (ratón, menús, paneles) no lo cubr
 - El programa propone y el usuario puede editarlo todo, nudo a nudo.
 - Las soluciones son generales, no solo para el ejemplo que las motivó.
 - Uniones soldadas por defecto. Vigas enrasadas por la cara superior.
+- Cerchas en su pilar: al costado con una cartela, soldada o con chapa frontal atornillada; sobre la cabeza, con chapa de cabeza soldada o dos chapas y 4 tornillos, si es de perfiles en I o tiene un montante encima del pilar. Se puede cambiar nudo a nudo. Debajo de la chapa de cabeza el pilar sigue recibiendo lo demás: las vigas que no son de la cercha se unen a él (articuladas, entalladas por arriba; rígidas a esa altura, no cumplen) y los tirantes se anclan por debajo. Unas tornapuntas no son una cercha. Si el empuje de lado dobla el alma de un cordón en I, el programa le propone rigidizadores encima del pilar. Los rigidizadores del pilar, bajo la chapa, no se proponen si una viga o un tirante llega a su alma.
 - Placas de anclaje: pernos soldados por defecto y siempre simétricos respecto a la placa; mínimo 4.
 - Cimentación: no se contemplan tierras ni deslizamiento.
 - Cada barra se dibuja de una sola pieza, solo con sus entallas.
 
 ## Orden de trabajo previsto
 
-1. Uniones atornilladas. Hechas: vigas articuladas a pilar; viga-pilar con chapa de testa, con o sin cartela; cumbrera y empalmes con su cartela. Falta: apoyo de cerchas en pilar.
+1. Uniones atornilladas. Hechas: vigas articuladas a pilar; viga-pilar con chapa de testa, con o sin cartela; cumbrera y empalmes con su cartela; apoyo de cerchas en pilar.
 2. Hormigón, madera y aluminio.
 3. Memoria, planos y exportación, al final.

@@ -26,7 +26,7 @@ function mallador(r) {
 /* Uniones articuladas de un nudo, como estén calculadas, y sus extremos de viga: 'barra/lado' → {p, n, q, quita} */
 function articuladasDe(m, id) { const g = m._memo && m._memo.get('art'); return (g ? g.v : comprobarArticuladas(m, null)).de.get(id) || []; }
 function restoNudo(m, J, { rot, dirs, barra, prisma }, hechas, alcance, vista, anota, titulo, color = () => GRIS_3D) {
-  const O = J.O, ent = new Map(articuladasDe(m, J.id).flatMap(r => r.J.v.map((v, i) => [v.b.id + '/' + v.lado, extremoVig(r.J, r.D, i)]))), cor = (c, k) => (c && ent.get(k)) || c;
+  const O = J.O, ent = new Map([...articuladasDe(m, J.id).flatMap(r => r.J.v.map((v, i) => [v.b.id + '/' + v.lado, extremoVig(r.J, r.D, i)])), ...(J.extremos || [])]), cor = (c, k) => (c && ent.get(k)) || c;
   for (const b of m.barras) {
     if ((b.i !== J.id && b.j !== J.id) || hechas.has(b.id) || m.largo(b) < TOL) continue; const z = m.pieza(b.id), ti = esTirante(b.sec) ? extremosTirante(anclajesDe(m), m, b) : null, e = ti ? ejesLocales(ti[0], ti[1], b.giro) : ejesLocales(m.pos(b.i), m.pos(b.j), b.giro), s = b.i === J.id ? 1 : -1, c = Math.min(alcance, m.largo(b)); let fin = null; dirs.push(V.mul(e.x, s)); anota(b); if (!vista(b)) continue;
     if (ti && J.anc === undefined) { const r = anclajesDe(m).de.get(b.id + '/' + (s > 0 ? 0 : 1)); if (r) for (const q of solidosAnc(r)) prisma(q.B, q.h, GRIS_3D); }
@@ -125,9 +125,9 @@ function mallaUnion(r, m, fuera = new Set()) {
 /* Malla de un nudo de cercha: cordón y barras recortados, la cartela si la hay y todos los cordones */
 function mallaCelosia(r, m, fuera = new Set()) {
   const { J, D } = r, k = 1e-3, G3 = mallador(r), { T, A, rot, dirs, cordones, chapas, prisma, chapa, cordon, barra } = G3, car = D.ti === 'car', G = D.G, c = J.cor[0], Z = piezasCel(r), N3 = v => V.add(V.mul(J.t, v.n[0]), V.mul(J.s, v.n[1])), hechas = new Set(), barras = new Map(), piezaDe = b => m.pieza(b.id).id, titulo = b => `B${piezaDe(b)} · ${nombreCorto(b.sec)}`, vista = b => !fuera.has(piezaDe(b)), anota = b => { if (!barras.has(piezaDe(b))) barras.set(piezaDe(b), 'B' + piezaDe(b)); };
-  J.cor.forEach(v => barras.set(piezaDe(v.b), `Cordón B${piezaDe(v.b)}`)); if (car) barras.set(0, 'Cartela');
+  J.cor.forEach(v => barras.set(piezaDe(v.b), `${J.lat ? 'Pilar' : 'Cordón'} B${piezaDe(v.b)}`)); if (car) barras.set(0, J.lat && r.lados.length > 1 ? 'Cartelas' : 'Cartela'); const ap = r.K || J.lat, PA = partesCel(r); if (J.cab) barras.set(piezaDe(J.cab.b), `Pilar B${piezaDe(J.cab.b)}`); if (ap && solidosApoyo(r).length) barras.set(-1, 'Chapas y tornillos');
   const pieza = (z, corte, real) => { // del nudo hacia fuera; corte: plano en que acaba junto al nudo
-    const { v } = z, d = V.mul(v.e.x, v.lado ? -1 : 1), O = aEspacio(J, z.o, z.des), S = V.add(O, V.mul(d, z.ini(0) * k)), F = V.add(O, V.mul(d, z.fin * k)), base = colorSeccion(v.b.sec), col = () => colorZona3D(r, z.zonas, base); hechas.add(v.b.id); dirs.push(d); anota(v.b); if (!vista(v.b)) return;
+    const { v } = z, d = V.mul(v.e.x, v.lado ? -1 : 1), O = aEspacio(J, z.o, z.des), S = V.add(O, V.mul(d, z.ini(0) * k)), F = V.add(O, V.mul(d, z.fin * k)), base = colorSeccion(v.b.sec), col = () => colorZona3D(z.r || peorParte(r, z.zonas[0]), z.zonas, base); hechas.add(v.b.id); dirs.push(d); anota(v.b); if (!vista(v.b)) return;
     if (v.lado) barra(v.b.sec, v.e, F, S, null, corte, 'dibujo', real, col); else barra(v.b.sec, v.e, S, F, corte, null, real, 'dibujo', col);
     const y = V.dot(d, J.up), alto = Math.max(v.h, v.B) / 2 * k; rot.push(Math.abs(y) > 0.7 ? { p: F, t: titulo(v.b), pilar: y > 0 ? -1 : 1 } : { p: V.add(F, V.mul(J.up, alto)), q: V.sub(F, V.mul(J.up, alto)), t: titulo(v.b) });
   };
@@ -140,16 +140,17 @@ function mallaCelosia(r, m, fuera = new Set()) {
       Q.forEach((p, i) => { const q = Q[(i + 1) % Q.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]); if (l < 0.3) return; const f = Math.sign(area), fuera2 = V.add(V.mul(n3, f * (q[1] - p[1]) / l), V.mul(J.yc, -f * (q[0] - p[0]) / l)), me = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], so = z.sobre(...me), nor = so ? V.mul(N3(so.q), so.sg) : c.k === 'CHS' ? V.norm(V.add(V.mul(J.s, v.cara * Math.sqrt(Math.max(0, R * R - me[1] * me[1]))), V.mul(J.yc, me[1]))) : V.mul(J.s, v.cara); let u = V.cross(V.sub(P3(q), P3(p)), nor); if (V.len(u) < 1e-9) return; u = V.norm(u); if (V.dot(u, fuera2) < 0) u = V.mul(u, -1); cordon(D.so ? 'barra-tope' : 'barra', P3(p), P3(q), u, d, a); });
     }
   });
-  else {
-    const zp = s => G.yg + s * D.tp / 2; if (!fuera.has(0)) chapa('cartela', G.pol.map(p => aEspacio(J, p, zp(-1))), V.mul(J.yc, D.tp * k), ['cart']);
-    Z.br.forEach(z => { const v = z.v, n3 = N3(v), tubo = v.k === 'CHS' || v.k === 'RHS'; if (!vista(v.b)) return; for (const s of v.k === 'L' || v.k === 'U' ? [v.sb] : [1, -1]) for (const [w, g] of [[v.lo, -1], [v.hi, 1]]) { const en = x => aEspacio(J, [x * v.u[0] + w * v.n[0], x * v.u[1] + w * v.n[1]], zp(s)); cordon('barra', en(z.ini(w)), en(z.s), tubo ? V.mul(J.yc, s) : V.mul(n3, g), tubo ? V.mul(n3, g) : V.mul(J.yc, s), D.b[z.i].a); } });
+  else for (const [i, q] of PA.entries()) {
+    const { J, D } = q, G = D.G, zp = s => G.yg + s * D.tp / 2; if (!fuera.has(0)) { prisma(G.pol.map(p => aEspacio(J, p, zp(-1))), V.mul(J.yc, D.tp * k), colorZona3D(q, ['cart'], CHAPA_3D)); chapas.push({ tipo: 'cartela', B: G.pol.map(p => aEspacio(J, p, zp(-1))), h: V.mul(J.yc, D.tp * k) }); }
+    Z.br.filter(z => (z.parte || 0) === i).forEach(z => { const v = z.v, n3 = N3(v), tubo = v.k === 'CHS' || v.k === 'RHS'; if (!vista(v.b)) return; for (const s of v.k === 'L' || v.k === 'U' ? [v.sb] : [1, -1]) for (const [w, g] of [[v.lo, -1], [v.hi, 1]]) { const en = x => aEspacio(J, [x * v.u[0] + w * v.n[0], x * v.u[1] + w * v.n[1]], zp(s)); cordon('barra', en(z.ini(w)), en(z.s), tubo ? V.mul(J.yc, s) : V.mul(n3, g), tubo ? V.mul(n3, g) : V.mul(J.yc, s), D.b[z.i].a); } });
     if (!J.suelto && vista(c.b)) {
       if (G.solapa) for (const s of c.k === 'L' || c.k === 'U' ? [c.sb] : [1, -1]) for (const [y, g] of [[G.cy[0], -1], [G.cy[1], 1]]) cordon('cordon', aEspacio(J, [G.x0, y], zp(s)), aEspacio(J, [G.x1, y], zp(s)), V.mul(J.s, g), V.mul(J.yc, s), D.acc);
       else { const f = J.br[0].cara, B = G.borde; for (let i = 1; i < B.length; i++) if (D.alma) { prisma([aEspacio(J, B[i - 1], zp(-1.15)), aEspacio(J, B[i], zp(-1.15)), aEspacio(J, [B[i][0], B[i][1] + 4 * f], zp(-1.15)), aEspacio(J, [B[i - 1][0], B[i - 1][1] + 4 * f], zp(-1.15))], V.mul(J.yc, 1.15 * D.tp * k), SOLD_3D); cordones.push({ tipo: 'cordon-tope', l: Math.hypot(B[i][0] - B[i - 1][0], B[i][1] - B[i - 1][1]), a: 0 }); } else for (const s of [1, -1]) cordon('cordon', aEspacio(J, B[i - 1], zp(s)), aEspacio(J, B[i], zp(s)), V.mul(J.yc, s), V.mul(J.s, f), D.acc); }
     }
   }
+  if (ap && !fuera.has(-1)) { for (const s of solidosApoyo(r)) { prisma(s.B, s.h, colorZona3D(peorParte(r, s.zonas[0]), s.zonas, s.tipo === 'tornillo' ? COL_VIG.tornillo : CHAPA_3D)); chapas.push(s); } for (const c of cordonesApoyo(r)) cordon(c.tipo, c.p0, c.p1, c.u, c.v, c.a); }
   const un = car ? [...D.todas, ...(J.suelto ? [] : J.cor)].filter(v => v.k === 'L' || v.k === 'U').reduce((s, v) => s + v.sb, 0) : 0; J.mira = Math.sign(un); // con perfiles simples, la vista empieza por el lado en que están
-  restoNudo(m, J, G3, hechas, Math.max(...Z.br.map(z => z.fin), ...Z.cor.map(z => z.fin)) * 0.8 * k, vista, anota, titulo); return { T, A, rot, dirs, barras, cordones, chapas };
+  restoNudo(m, { ...J, extremos: extremosApoyo(r) }, G3, hechas, Math.max(...Z.br.map(z => z.fin), ...Z.cor.map(z => z.fin)) * 0.8 * k, vista, anota, titulo, b => J.cab && m.pieza(b.id).id === piezaDe(J.cab.b) ? colorSeccion(b.sec) : GRIS_3D); return { T, A, rot, dirs, barras, cordones, chapas };
 }
 /* Malla de los anclajes de un nudo: sus tirantes, las barras a las que se sueldan las chapas y, en gris, lo demás */
 function mallaAnclaje(r, m, fuera = new Set()) {

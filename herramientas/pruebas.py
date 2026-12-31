@@ -92,6 +92,13 @@ def arranca():
     faltan = sorted(f.name for f in (RAIZ / 'js').glob('*.js') if f'src="js/{f.name}' not in texto)
     if faltan:
         return f'nadie carga {", ".join(faltan)}'
+    donde = {}                                        # los archivos comparten nombres: de dos funciones iguales solo queda la última que se carga
+    for f in sorted((RAIZ / 'js').glob('*.js')):
+        for n in re.findall(r'^(?:async )?function (\w+)', f.read_text(encoding='utf-8'), re.M):
+            donde.setdefault(n, []).append(f.name)
+    dobles = [f'{n} ({", ".join(l)})' for n, l in donde.items() if len(l) > 1]
+    if dobles:
+        return f'hay funciones con el mismo nombre: {"; ".join(dobles)}'
     r = abrir('index.html', '--virtual-time-budget=5000')
     if not r:
         return 'no ha terminado de abrirse en 5 minutos'

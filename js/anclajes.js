@@ -31,12 +31,12 @@ function caraAnc(sec, e, n) {
 }
 /* Barras que llegan a un nudo, sin los tirantes, con sus ejes, su sección y el plano en que se cortan */
 function barrasAnc(m, id) {
-  const k = 'barrasAnc'; let C = m._memo && m._memo.get(k); if (!C) { C = new Map(); if (m._memo) m._memo.set(k, C); } if (C.has(id)) return C.get(id); const EN = encuentros(m), pil = tramosPilar(m), O = m.pos(id), L = [];
+  const k = 'barrasAnc'; let C = m._memo && m._memo.get(k); if (!C) { C = new Map(); if (m._memo) m._memo.set(k, C); } if (C.has(id)) return C.get(id); const EN = encuentros(m), pil = tramosPilar(m), O = m.pos(id), L = [], cab = (EN.nudos.get(id) || {}).cab; // cab: una cercha apoya ahí en la cabeza del pilar, que acaba más abajo, bajo su chapa
   for (const b of m.barras) {
-    if ((b.i !== id && b.j !== id) || esTirante(b.sec) || m.largo(b) < TOL) continue; const lado = b.i === id ? 0 : 1, e = ejesLocales(m.pos(b.i), m.pos(b.j), b.giro), g = V.mul(e.x, lado ? -1 : 1), c = corteDe(m, b, lado), q = propiedades(b.sec);
+    if ((b.i !== id && b.j !== id) || esTirante(b.sec) || m.largo(b) < TOL) continue; const lado = b.i === id ? 0 : 1, e = ejesLocales(m.pos(b.i), m.pos(b.j), b.giro), g = V.mul(e.x, lado ? -1 : 1), c0 = corteDe(m, b, lado), q = propiedades(b.sec), c = c0 && cab && cab.col === b.id ? { ...c0, p: V.add(c0.p, V.mul(c0.n, Math.sign(V.dot(c0.n, g)) * cab.baja / 1000)) } : c0;
     L.push({ b, lado, e, g, id: m.pieza(b.id).id, pil: pil.has(b.id), o: V.add(O, EN.desf.get(b.id) || [0, 0, 0]), c: c && Math.abs(V.dot(c.n, g)) > 0.5 ? { p: c.p, n: V.mul(c.n, Math.sign(V.dot(c.n, g))) } : null, pol: geometriaSeccion(b.sec, 2).map(x => x.ext), q, A: q.A, R: Math.hypot(Math.max(-q.y0, q.y1), Math.max(-q.z0, q.z1)), sigue: false });
   }
-  for (const a of L) a.sigue = L.some(x => x !== a && V.dot(x.g, a.g) < -0.9995 && JSON.stringify(x.b.sec) === JSON.stringify(a.b.sec)); C.set(id, L); return L;
+  for (const a of L) a.sigue = L.some(x => x !== a && V.dot(x.g, a.g) < -0.9995 && JSON.stringify(x.b.sec) === JSON.stringify(a.b.sec) && !(cab && [x.b.id, a.b.id].includes(cab.col))); if (cab) L.losa = losaCabeza(m, id, cab); C.set(id, L); return L;
 }
 /* Barras a las que se puede soldar la chapa de un tirante que sale del nudo en la dirección d, de mejor a peor; si no hay ninguna, por qué */
 function soportesAnc(m, id, d) {
@@ -72,6 +72,8 @@ function piezasAnc(sec, F, u, pl) {
 /* ---------- Colocación ---------- */
 const _enPol = (P, x, y) => { let d = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [a, b] = P[i], [c, e] = P[j]; if ((b > y) !== (e > y) && x < (c - a) * (y - b) / (e - b) + a) d = !d; } return d; };
 const _distPol = (P, x, y) => { let r = 1e9; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [a, b] = P[j], u = P[i][0] - a, v = P[i][1] - b, k = Math.max(0, Math.min(1, ((x - a) * u + (y - b) * v) / (u * u + v * v || 1))); r = Math.min(r, Math.hypot(x - a - k * u, y - b - k * v)); } return r; };
+/* ¿Está el punto X a menos de «mar» mm de las chapas de la cabeza del pilar? */
+function tocaLosa(Q, X, mar) { if (!Q) return false; const r = V.mul(V.sub(X, Q.o), 1000), a = V.dot(r, Q.n); return a > Q.a0 - mar && a < Q.a1 + mar && Math.abs(V.dot(r, Q.t)) < Q.hx + mar && Math.abs(V.dot(r, Q.yc)) < Q.hy + mar; }
 /* ¿Está el punto X a menos de «mar» mm de la barra s? */
 function tocaBarra(s, X, mar) {
   if (s.c ? V.dot(s.c.n, V.sub(X, s.c.p)) * 1000 < -mar : V.dot(s.g, V.sub(X, s.o)) * 1000 < -mar) return false; const r = V.sub(X, s.o), y = V.dot(r, s.e.y) * 1000, z = V.dot(r, s.e.z) * 1000; if (y < s.q.y0 - mar || y > s.q.y1 + mar || z < s.q.z0 - mar || z > s.q.z1 + mar) return false;
@@ -104,7 +106,7 @@ function tocaAnc(Q, X, mar) {
 /* Casillas de 5 mm del plano de la chapa: ocupada si está a menos de medio grosor y 3 mm de otra barra, del suelo o de otro anclaje. Cada una se mira solo la primera vez */
 function rejillaAnc(A, D, puestos) {
   const otras = A.barras.filter(s => s.b.id !== A.s.b.id && !(A.s.sigue && s.id === A.s.id && V.dot(s.g, A.s.g) < -0.9995)), N = 640, C = new Int8Array(N * N), mar = D.t / 2 + 4;
-  return (u, v) => { const a = Math.round(u / 5) + 240, b = Math.round(v / 5) + 40; if (a < 0 || b < 0 || a >= N || b >= N) return true; const k = a * N + b; if (!C[k]) { const X = enAnc(A, (a - 240) * 5, (b - 40) * 5); C[k] = ((b - 40) * 5 > A.c.v0 + mar + 2 && otras.some(s => tocaBarra(s, X, mar))) || /* junto a la pared puede coincidir con el alma de otra barra que llega en el mismo plano */ (A.pie && (X[2] - A.pie) * 1000 < 12) || puestos.some(q => tocaAnc(q, X, mar)) ? 1 : 2; } return C[k] === 1; };
+  return (u, v) => { const a = Math.round(u / 5) + 240, b = Math.round(v / 5) + 40; if (a < 0 || b < 0 || a >= N || b >= N) return true; const k = a * N + b; if (!C[k]) { const X = enAnc(A, (a - 240) * 5, (b - 40) * 5); C[k] = ((b - 40) * 5 > A.c.v0 + mar + 2 && otras.some(s => tocaBarra(s, X, mar))) || /* junto a la pared puede coincidir con el alma de otra barra que llega en el mismo plano */ (A.pie && (X[2] - A.pie) * 1000 < 12) || tocaLosa(A.barras.losa, X, mar) || puestos.some(q => tocaAnc(q, X, mar)) ? 1 : 2; } return C[k] === 1; };
 }
 /* Desde dónde se puede soldar la chapa: pasado el corte de la barra en el nudo o, si la barra sigue y otro tirante sale hacia el otro lado por la misma cara, en su mitad */
 function inicioAnc(A) { if (A.s.sigue) return A.par ? 6 : -600; if (!A.s.c) return 10; const X = enAnc(A, 0, A.c.v0), k = V.dot(A.s.c.n, A.g); return V.dot(A.s.c.n, V.sub(A.s.c.p, X)) / k * 1000 + 10; }
@@ -112,7 +114,7 @@ function inicioAnc(A) { if (A.s.sigue) return A.par ? 6 : -600; if (!A.s.c) retu
 function colocarAnc(A, D, u, puestos, l) {
   const { co, se, c } = A, vm = c.k === 'lapa' ? c.v0 - A.lap / 2 : c.v0, ul = vm * co / se, orla = D.ti === 'hor' ? D.R : D.wp / 2 * Math.abs(co);
   if (!A.libre) { A.libre = new Map(); A.ocupa = rejillaAnc(A, D, puestos); A.cerca = puestos.map(q => q.X.map(X => { const r = V.mul(V.sub(X, A.O), 1000); return [V.dot(r, A.g), V.dot(r, A.n), Math.abs(V.dot(r, A.w))]; }).filter(x => x[2] < D.t / 2 + 3 && (c.k === 'lapa' || x[1] > c.v0 - 0.5))).flat(); }
-  const sirve = p => { if (!A.libre.has(p)) A.libre.set(p, !puntosCuerpo(A, D, p).some(X => A.barras.some(s => tocaBarra(s, X, 4)) || (A.pie && (X[2] - A.pie) * 1000 < 12) || puestos.some(q => tocaAnc(q, X, 4)))); return A.libre.get(p); };
+  const sirve = p => { if (!A.libre.has(p)) A.libre.set(p, !puntosCuerpo(A, D, p).some(X => A.barras.some(s => tocaBarra(s, X, 4)) || (A.pie && (X[2] - A.pie) * 1000 < 12) || tocaLosa(A.barras.losa, X, 4) || puestos.some(q => tocaAnc(q, X, 4)))); return A.libre.get(p); };
   const u0 = inicioAnc(A), cent = ul - l / 2, ini = Math.max(u0, cent);
   const cabe = (ua, p) => { const P = contornoAnc(A, D, ua, l, p); if (recorrePlano(A, P, A.ocupa)) return null; return A.cerca.some(x => _enPol(P, x[0], x[1]) || _distPol(P, x[0], x[1]) < 3) ? null : P; };
   const pm = Math.max(20, multiplo((c.v0 + 8 + orla) / se, 5)), ps = u.p ? [u.p] : Array.from({ length: 30 }, (_, i) => pm + (i < 15 ? 10 * i : 140 + 25 * (i - 14))); let mejor = null, n = 0;
@@ -201,7 +203,7 @@ const ordenAnc = (a, b) => b.s.pil - a.s.pil || a.s.id - b.s.id || a.se - b.se |
 function ponerAnc(r, puestos) { r.X = [...puntosPlano(r.A, r.P).map(q => enAnc(r.A, ...q)), ...puntosCuerpo(r.A, r.D, r.D.p)]; puestos.push(r); }
 const repartirAnc = l => l.forEach(A => { A.par = l.some(x => x !== A && x.s.id === A.s.id && V.dot(x.n, A.n) > 0.9 && V.dot(x.g, A.g) < -0.99); });
 /* Lo que decide el sitio de un anclaje. Con ello se recuerdan los que ya se buscaron, para que cambiar otra parte de la estructura no obligue a repetirlos */
-const claveAnc = A => JSON.stringify([A.b.id, A.lado, A.b.sec, A.s.id, A.O, A.g, A.n, A.L, A.largo, A.lap, A.pie, A.c, A.u, A.F, A.pl, A.ops.map(o => o.id), A.barras.map(s => [s.b.id, s.b.sec, s.o, s.g, s.e.y, s.c, s.sigue])]), _elegidas = new Map(), _colocados = new Map();
+const claveAnc = A => JSON.stringify([A.b.id, A.lado, A.b.sec, A.s.id, A.O, A.g, A.n, A.L, A.largo, A.lap, A.pie, A.c, A.u, A.F, A.pl, A.ops.map(o => o.id), A.barras.map(s => [s.b.id, s.b.sec, s.o, s.g, s.e.y, s.c, s.sigue]), A.barras.losa]), _elegidas = new Map(), _colocados = new Map();
 /* A qué barra va cada extremo cuando hay varias posibles: la que deja la chapa más cerca del nudo y sufre menos por ella. No depende del cálculo, para que no cambie con las cargas */
 function elegirSoportes(m, gen) {
   const k = 'ancSop'; if (m._memo && m._memo.has(k)) return m._memo.get(k); const R = new Map(), por = new Map();

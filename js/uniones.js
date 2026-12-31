@@ -5,8 +5,8 @@
    J.vigas son las que llegan a las alas; J.alma, las perpendiculares, que llegan al alma; J.ver, las que solo se dibujan (articuladas o de otro perfil).
    n.uni guarda lo que fija el usuario en un nudo; lo que falta lo propone el programa */
 'use strict';
-const UNI_DEF = () => ({ tras: 1, ac: '', vig: 'sol', art: 'sol', rig: 'sol', emp: 'sol' }); // rig: cómo se unen las vigas rígidas a las alas del pilar; emp: las cumbreras y los empalmes; tras: 1 pórtico traslacional (rígida si S ≥ 25·EI/L), 0 arriostrado (8·EI/L); ac: acero de las chapas ('' el del pilar); vig: cómo se unen las viguetas a su jácena
-const validarUni = u => ({ tras: u && u.tras === 0 ? 0 : 1, ac: u && ACERO_PLACA[u.ac] ? u.ac : '', vig: u && TIPOS_VIG[u.vig] ? u.vig : 'sol', art: u && TIPOS_VIG[u.art] ? u.art : 'sol', rig: u && TIPOS_RIG[u.rig] ? u.rig : 'sol', emp: u && TIPOS_RIG[u.emp] ? u.emp : 'sol' });
+const UNI_DEF = () => ({ tras: 1, ac: '', vig: 'sol', art: 'sol', rig: 'sol', emp: 'sol', cer: 'sol' }); // cer: cómo se unen las cerchas a los pilares en que apoyan; rig: cómo se unen las vigas rígidas a las alas del pilar; emp: las cumbreras y los empalmes; tras: 1 pórtico traslacional (rígida si S ≥ 25·EI/L), 0 arriostrado (8·EI/L); ac: acero de las chapas ('' el del pilar); vig: cómo se unen las viguetas a su jácena
+const validarUni = u => ({ tras: u && u.tras === 0 ? 0 : 1, ac: u && ACERO_PLACA[u.ac] ? u.ac : '', vig: u && TIPOS_VIG[u.vig] ? u.vig : 'sol', art: u && TIPOS_VIG[u.art] ? u.art : 'sol', rig: u && TIPOS_RIG[u.rig] ? u.rig : 'sol', emp: u && TIPOS_RIG[u.emp] ? u.emp : 'sol', cer: u && TIPOS_CER[u.cer] ? u.cer : 'sol' });
 const ESP_UNI = [6, 8, 10, 12, 15, 20, 25, 30, 40];
 const RANGO_UNI = { tr: [5, 60], wt: [4, 40], dt: [5, 60], af: [3, 30], aw: [3, 30], ar: [3, 30], pf: [3, 30], pw: [3, 30], tm: [5, 60] };
 /* rs, ri: chapas de continuidad arriba y abajo (0 o 1); wp: chapas de refuerzo del alma (0, 1 o 2); dg: rigidizador diagonal (0 o 1); rp: chapas en la viga, en la punta de la cartela (0 o 1); tr, wt, dt: sus grosores;
@@ -32,11 +32,12 @@ function nudosUnion(m) {
   const VG = nudosViga(m); VG.hechas = new Set(VG.lista.flatMap(J => J.v.map(v => v.b.id + '/' + v.lado))); // las que llegan a otra viga se comprueban aparte, y las articuladas a un pilar también
   const AR = nudosArticulados(m);
   for (const [id, info] of EN.nudos) {
-    const eje = b => ejesLocales(m.pos(b.i), m.pos(b.j), b.giro), hacia = b => V.mul(eje(b).x, b.i === id ? 1 : -1), P = [...info.pasa, ...(info.inglete ? [info.inglete] : [])].map(q => m.barra(q)), cort = info.cortadas.map(([q, c]) => ({ b: m.barra(q), c })).filter(q => q.b.sec.mat === 'acero');
+    const eje = b => ejesLocales(m.pos(b.i), m.pos(b.j), b.giro), hacia = b => V.mul(eje(b).x, b.i === id ? 1 : -1), P = [...(info.cab ? [info.cab.col] : []), ...info.pasa, ...(info.inglete ? [info.inglete] : [])].map(q => m.barra(q)), cort = info.cortadas.map(([q, c]) => ({ b: m.barra(q), c })).filter(q => q.b.sec.mat === 'acero' && !(info.cab && info.cab.col === q.b.id));
     const ab = P.find(b => hacia(b)[2] < -0.8), ar = P.find(b => hacia(b)[2] > 0.8), base = ab || ar, vigas = [], alma = [], ver = [], ce = cel.get(id), fuera = (b, por) => { const k = b.id + '/' + (b.i === id ? 0 : 1); if ((!ce || !ce.bs.has(b.id)) && !AR.hechas.has(k)) otras.push({ n: id, b: b.id, por: AR.por.get(k) || por }); };
     for (const i of info.cortas || []) if (m.barra(i).sec.mat === 'acero') fuera(m.barra(i), 'tiene ahí un tramo demasiado corto: la barra a la que llega ocupa casi la mitad, o más');
     if (info.modo === 'ejes') { const L = m.barras.filter(b => (b.i === id || b.j === id) && b.sec.mat === 'acero' && !esTirante(b.sec)); if (L.some(b => Math.abs(hacia(b)[2]) > 0.8)) L.filter(b => Math.abs(hacia(b)[2]) <= 0.8).forEach(b => fuera(b, 'llega a un nudo puesto sin recortar, y así no se comprueba')); continue; }
     if (ce && !ce.col) { cort.forEach(q => fuera(q.b, 'llega a un nudo de cercha')); continue; }
+    if (info.cab) for (const q of cort.filter(q => info.cab.alto.includes(q.b.id) || EN.cercha.has(q.b.pz))) { fuera(q.b, info.cab.alto.includes(q.b.id) ? 'llega al cordón de la cercha, por encima de la cabeza del pilar' : 'llega al cordón de otra cercha, encima del pilar'); cort.splice(cort.indexOf(q), 1); }
     if (!base || base.sec.mat !== 'acero') { cort.forEach(q => { const k = q.b.id + '/' + (q.b.i === id ? 0 : 1); if (!VG.hechas.has(k)) fuera(q.b, base ? 'el pilar no es de acero' : VG.por.get(k) || 'no llega a un pilar'); }); continue; }
     if (!FAM_I.includes(base.sec.tipo) || base.sec.doble) { cort.forEach(q => fuera(q.b, 'el pilar no es un perfil en I o en H simple')); continue; }
     const e = eje(base), up = V.mul(e.x, Math.sign(e.x[2])), zc = e.z, d = datosAcero(base.sec), H = d.q.h, fr = Math.sign(V.dot(e.y, V.cross(zc, up))) || 1; // fr: lado del alma que se ve de frente en el alzado
@@ -50,10 +51,10 @@ function nudosUnion(m) {
     }
     if (!vigas.length && !alma.length) continue;
     // otro: de dónde a dónde llega, según zc, el tramo de arriba si es de otro perfil. El pilar en cada punto x del alma: altura a la que acaba (fin), o Infinity si sigue igual hacia arriba; a la que empieza (ini), o -Infinity si viene de abajo; y hasta la que su cara es plana (cara), que con el pilar quebrado es el corte entre los dos tramos
-    const O = m.pos(id), sigue = ab && ar && (info.inglete || JSON.stringify([ab.sec, ab.giro]) === JSON.stringify([ar.sec, ar.giro])), corte = b => { const q = corteDe(m, b, b.i === id ? 0 : 1); return x => q && Math.abs(V.dot(q.n, up)) > 0.1 ? -V.dot(q.n, V.sub(V.add(O, V.mul(zc, x / 1000)), q.p)) / V.dot(q.n, up) * 1000 : 0; };
+    const O = m.pos(id), sigue = ab && ar && (info.inglete || JSON.stringify([ab.sec, ab.giro]) === JSON.stringify([ar.sec, ar.giro])), corte = b => { const q = corteDe(m, b, b.i === id ? 0 : 1); return x => q && Math.abs(V.dot(q.n, up)) > 0.1 ? -V.dot(q.n, V.sub(V.add(O, V.mul(zc, x / 1000)), q.p)) / V.dot(q.n, up) * 1000 - (info.cab ? info.cab.baja : 0) : 0; };
     const fin = !ar ? corte(ab) : sigue || !ab ? () => Infinity : () => (info.empalme || 0) * 1000, ini = ab ? () => -Infinity : corte(ar), cara = info.inglete && ab && ar ? corte(ab) : fin;
     const dq = info.inglete && ab && ar ? hacia(ar) : null, bies = dq && ((v, ts) => huecoQuiebro(dq, V.mul(v.al ? e.y : zc, v.s), up, v.al ? zc : e.y, (v.al ? d.q.tw : H) / 2, ts)); if (dq) for (const v of [...vigas, ...alma]) Object.assign(v, bies(v, [v.inf, v.sup]));
-    lista.push({ id, base, d, ab, ar, up, zc, yc: e.y, O, fin, ini, cara, bies, tapa: !ar, cambia: !!(ab && ar && !sigue), otro: ab && ar && !sigue && (f => (x => [Math.min(...x), Math.max(...x)])(geometriaSeccion(ar.sec, 4).flatMap(g => g.ext.map(([y, w]) => y * V.dot(f.y, zc) + w * V.dot(f.z, zc)))))(eje(ar)), fr, vigas: vigas.sort((a, b) => a.s - b.s), alma: alma.sort((a, b) => a.s - b.s), ver, nombre: m.nombreBarra(base.id) });
+    lista.push({ id, bajoCercha: !!info.cab, base, d, ab, ar, up, zc, yc: e.y, O, fin, ini, cara, bies, tapa: !ar, cambia: !!(ab && ar && !sigue), otro: ab && ar && !sigue && (f => (x => [Math.min(...x), Math.max(...x)])(geometriaSeccion(ar.sec, 4).flatMap(g => g.ext.map(([y, w]) => y * V.dot(f.y, zc) + w * V.dot(f.z, zc)))))(eje(ar)), fr, vigas: vigas.sort((a, b) => a.s - b.s), alma: alma.sort((a, b) => a.s - b.s), ver, nombre: m.nombreBarra(base.id) });
   }
   const E = nudosEmpalme(m), R = { lista: [...lista, ...E.lista], otras: [...otras, ...E.otras] }; if (m._memo) m._memo.set(k, R); return R;
 }
@@ -188,7 +189,7 @@ function evaluarUnion(J, D, Fz, gen) {
     perp.paso(c, prin, sc);
   }
   if (D.te) J.vigas.forEach((v, i) => geometriaTesta(J, D, i, D.te[i], pon, avisos));
-  for (const v of todasUnion(J)) { const x = v.al ? 0 : v.s * q.h / 2, b = J.ini(x) - v.inf, s = v.sup - J.fin(x), f = Math.max(b, s); if (f > 2) { const t = `${v.nombre} queda ${_fx(Math.min(f, v.sup - v.inf), 0)} mm por ${b > s ? 'debajo de donde empieza' : 'encima de donde acaba'} el pilar, y ahí no hay a qué unirla`; pon('cara', 'Pilar', 'Viga a la altura del pilar', 'geometría', 9, () => t, ''); avisos.add(`${t}. Enrásala por su cara ${b > s ? 'inferior' : 'superior'}.`); } }
+  for (const v of todasUnion(J)) { const x = v.al ? 0 : v.s * q.h / 2, b = J.ini(x) - v.inf, s = v.sup - J.fin(x), f = Math.max(b, s); if (f > 2) { const t = `${v.nombre} queda ${_fx(Math.min(f, v.sup - v.inf), 0)} mm por ${b > s ? 'debajo de donde empieza' : 'encima de donde acaba'} el pilar, y ahí no hay a qué unirla`; pon('cara', 'Pilar', 'Viga a la altura del pilar', 'geometría', 9, () => t, ''); avisos.add(J.bajoCercha && s >= b ? `${t}: el pilar se corta para que la cercha apoye sobre su cabeza. Une la viga a un nudo más abajo, articúlala, o lleva la cercha al costado del pilar.` : `${t}. Enrásala por su cara ${b > s ? 'inferior' : 'superior'}.`); } }
   if ([J.ab, J.ar].some(b => b && (b.i === J.id ? b.ri : b.rj))) avisos.add('El pilar está articulado en este nudo, y una unión rígida no gira. Si las vigas pasan por encima del pilar, cambia el encuentro del nudo a «Pasa la viga».');
   // medidas de lo que se pone
   const geo = (id, nombre, ref, eta, val, zona) => pon(id, 'Refuerzos', nombre, ref, eta, () => val, '', zona), le = 14 * D.eps;

@@ -22,7 +22,7 @@ function barrasEmpalme(m, n) {
 /* Perfiles en I o en H de una sola pieza: los que se pueden empalmar */
 const esI = b => b.sec.mat === 'acero' && FAM_I.includes(b.sec.tipo) && !b.sec.doble;
 /* Nudos que se comprueban con los de cercha. Donde la cercha no se comprueba, sus cordones en I se tratan como cualquier otra viga */
-const nudosCercha = m => new Set(candidatosCelosia(m).lista.map(J => J.id));
+const nudosCercha = m => new Set(candidatosCelosia(m).lista.filter(J => !J.lat).map(J => J.id));
 /* Las dos partes de una viga de una sola pieza que pasa por un nudo y se puede empalmar ahí, o null */
 function piezaEmpalmable(m, id) {
   const info = encuentros(m).nudos.get(id), O = m.pos(id); if ((info && info.modo === 'ejes') || nudosCercha(m).has(id)) return null;
@@ -31,7 +31,7 @@ function piezaEmpalmable(m, id) {
 }
 /* {lista: [J], otras: [{n, b, por}]}: las que se calculan y las que no, con el motivo */
 function nudosEmpalme(m) {
-  const EN = encuentros(m), cel = nudosCercha(m), celO = new Set(candidatosCelosia(m).otras.map(o => o.n)), S = nudosSosten(m), en = new Map(), lista = [], otras = []; for (const b of m.barras) if (!esTirante(b.sec) && m.largo(b) > TOL) for (const n of [b.i, b.j]) { if (!en.has(n)) en.set(n, []); en.get(n).push(b); }
+  const EN = encuentros(m), cel = nudosCercha(m), celO = new Set([...candidatosCelosia(m).otras.map(o => o.n), ...candidatosCelosia(m).lista.filter(J => J.lat).map(J => J.id)]), S = nudosSosten(m), en = new Map(), lista = [], otras = []; for (const b of m.barras) if (!esTirante(b.sec) && m.largo(b) > TOL) for (const n of [b.i, b.j]) { if (!en.has(n)) en.set(n, []); en.get(n).push(b); }
   for (const n of m.nudos) {
     const l = en.get(n.id) || [], info = EN.nudos.get(n.id); if (l.length < 2) continue; if (info && info.modo === 'ejes') {
       const v = l.filter(b => b.sec.mat === 'acero').map(b => ({ b, d: V.norm(V.sub(m.pos(b.i === n.id ? b.j : b.i), m.pos(n.id))) })); if (v.some(q => Math.abs(q.d[2]) > 0.8)) continue; // con pilar, ya lo dice nudosUnion
