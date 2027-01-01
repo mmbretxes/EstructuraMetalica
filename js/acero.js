@@ -209,7 +209,7 @@ function contextoAcero(m) { const en = new Map(m.nudos.map(n => [n.id, []])); fo
 /* Tramos entre nudos que impiden moverse según los ejes locales z (y: pandeo alrededor de y) e y (z: alrededor de z). En m */
 function tramosPandeo(C, z, E) {
   const { m, en, pil } = C, ej = E[0].ej, nd = [{ id: E[0].b.i, s: 0 }, ...E.map(e => ({ id: e.b.j, s: e.o0 + e.L0 }))];
-  const fija = (q, u) => m.nudo(q.id).ap.slice(0, 3).some((a, k) => a && Math.abs(u[k]) > 0.5) || en.get(q.id).some(([b, s]) => { if (b.pz === z.pz) return false; const d = V.mul(V.norm(V.sub(m.pos(b.j), m.pos(b.i))), s); return Math.abs(V.dot(d, u)) > 0.5; });
+  const fija = (q, u) => apoyoDe(m, q.id).slice(0, 3).some((a, k) => a && Math.abs(u[k]) > 0.5) || en.get(q.id).some(([b, s]) => { if (b.pz === z.pz) return false; const d = V.mul(V.norm(V.sub(m.pos(b.j), m.pos(b.i))), s); if (Math.abs(V.dot(d, u)) <= 0.5 || sueltaEn(m, b, s > 0 ? 0 : 1, u)) return false; const l = m.pieza(b.id).bs; return !sueltaEn(m, s > 0 ? l[l.length - 1] : l[0], s > 0 ? 1 : 0, u); }); // una barra que desliza hacia u, ahí o en su otra punta, no sujeta
   // apoyo en una viga que cruza bastante más rígida (correas sobre dinteles): sigue al otro lado del nudo y su I/L³ es más del triple
   const kv = (s, l) => { const p = propiedades(s.sec), e = ejesLocales(m.pos(s.i), m.pos(s.j), s.giro); return p.E * (p.Iy * e.z[2] ** 2 + p.Iz * e.y[2] ** 2) / l ** 3; }, k0 = kv(z, m.largo(z)), sale = ([b, s]) => V.mul(V.norm(V.sub(m.pos(b.j), m.pos(b.i))), s);
   const cruza = q => { const l = en.get(q.id).filter(r => r[0].pz !== z.pz && !esTirante(r[0].sec) && Math.abs(sale(r)[2]) < 0.8); return l.some((r, i) => l.some((t, j) => j > i && V.dot(sale(r), sale(t)) < -0.5 && (() => { const a = m.pieza(r[0].id), b = m.pieza(t[0].id), L = m.largo(a) + (a.pz === b.pz ? 0 : m.largo(b)); return Math.min(kv(a, L), kv(b, L)) > 3 * k0; })())); };
@@ -220,7 +220,7 @@ function tramosPandeo(C, z, E) {
    vol: voladizo con la punta en el final (1) o en el inicio (-1); duda: a la punta llegan otras barras, y en cada caso hay que mirar si la sostienen (esVoladizo) */
 function tramosFlecha(C, z, E, T = tramosPandeo(C, z, E)) {
   const { m, en, pil } = C, { nd, fija } = T, pz = z.pz, cer = C.cercha || (C.cercha = encuentros(m).cercha), ej = E[0].ej, n = nd.length - 1, viga = !T.pilar && Math.abs(ej.x[2]) < 0.7;
-  const sale = ([b, s]) => V.mul(V.norm(V.sub(m.pos(b.j), m.pos(b.i))), s), fin = ([b, s]) => s > 0 ? b.j : b.i, barra = ([b]) => !esTirante(b.sec), otras = id => en.get(id).filter(([b]) => b.pz !== pz), ap = id => m.nudo(id).ap;
+  const sale = ([b, s]) => V.mul(V.norm(V.sub(m.pos(b.j), m.pos(b.i))), s), fin = ([b, s]) => s > 0 ? b.j : b.i, barra = ([b]) => !esTirante(b.sec), otras = id => en.get(id).filter(([b]) => b.pz !== pz), ap = id => apoyoDe(m, id);
   // apoyado: hay un apoyo, un pilar o una barra que baja hasta ellos; no lo es una barra colgada. firme: lo sostiene además una cercha, un tirante desde arriba u otra viga con apoyos a los dos lados
   const baja = (id, v = new Set()) => !!ap(id)[2] || en.get(id).some(([b]) => pil.has(b.id)) || (!v.has(id) && !!v.add(id) && en.get(id).some(r => r[0].pz !== pz && barra(r) && sale(r)[2] < -0.5 && baja(fin(r), v)));
   const cuelga = id => otras(id).some(r => !barra(r) && sale(r)[2] > 0.4), entre = (p, id, no, k) => { const l = m.pieza(p.id).bs, ids = [l[0].i, ...l.map(b => b.j)], i = ids.indexOf(id); return ids.slice(0, i).some(q => firme(q, no, k)) && ids.slice(i + 1).some(q => firme(q, no, k)); };
@@ -242,15 +242,17 @@ function esVoladizo(t, E, c) {
 function betaPilar(C, z, t, ej, eje, tras) {
   const { m, en } = C, h = eje === 'y' ? ej.z : ej.y, giro = eje === 'y' ? ej.y : ej.z, p = propiedades(z.sec), EI = p.E * (eje === 'y' ? p.Iy : p.Iz);
   const eta = (q, sig, art) => {
-    if (art) return 1; const k = [0, 1, 2].reduce((a, b) => Math.abs(giro[b]) > Math.abs(giro[a]) ? b : a, 0); if (m.nudo(q.id).ap[3 + k]) return 0; let kv = 0, kp = EI / t.L + (sig ? EI / sig : 0);
+    if (art) return 1; const k = [0, 1, 2].reduce((a, b) => Math.abs(giro[b]) > Math.abs(giro[a]) ? b : a, 0); if (apoyoDe(m, q.id)[3 + k]) return 0; let kv = t.lib && sig ? 0.75 * EI / sig : 0, kp = EI / t.L + (sig && !t.lib ? EI / sig : 0); /* si el tramo es un voladizo, el que lo continúa lo sujeta */
     for (const [b, s] of en.get(q.id)) {
       if (b.pz === z.pz || esTirante(b.sec) || (s > 0 ? b.ri : b.rj)) continue; const o = V.mul(V.norm(V.sub(m.pos(b.j), m.pos(b.i))), s), g = propiedades(b.sec), e = ejesLocales(m.pos(b.i), m.pos(b.j), b.giro);
       if (Math.abs(o[2]) > 0.8) { kp += g.E * (Math.abs(V.dot(e.z, h)) > 0.7 ? g.Iy : g.Iz) / (m.largo(b) * 1000); continue; }
-      const l = m.pieza(b.id), art2 = l.i === q.id ? l.rj : l.ri, w = (o[0] * h[0] + o[1] * h[1]) ** 2 / (o[0] ** 2 + o[1] ** 2); kv += w * g.E * (g.Iy * e.z[2] ** 2 + g.Iz * e.y[2] ** 2) / (m.largo(l) * 1000) * (art2 ? 0.75 : tras ? 1.5 : 0.5);
+      const l = m.pieza(b.id), art2 = l.i === q.id ? l.rj : l.ri, w = (o[0] * h[0] + o[1] * h[1]) ** 2 / (o[0] ** 2 + o[1] ** 2); kv += w * g.E * (g.Iy * e.z[2] ** 2 + g.Iz * e.y[2] ** 2) / (m.largo(l) * 1000) * (art2 ? 0.75 : tras && !t.lib ? 1.5 : 0.5);
     }
     return kp / (kp + kv);
   };
-  const e1 = eta(t.a, t.sa, t.s0 === 0 && z.ri), e2 = eta(t.b, t.sb, t.fin && z.rj); return { b: betaCTE(e1, e2, tras), e1, e2 };
+  const e1 = eta(t.a, t.sa, t.s0 === 0 && z.ri), e2 = eta(t.b, t.sb, t.fin && z.rj); if (!t.lib) return { b: betaCTE(e1, e2, tras), e1, e2 };
+  // un extremo desliza de través: el tramo es un voladizo desde el otro. β = 2 si ese otro está empotrado; si puede girar, más
+  const b = t.lib === 3 ? 1 : t.lib === 1 ? e2 : e1; return { b: b > 0.999 ? 20 : Math.min(20, betaCTE(b, 1, true)), e1, e2 };
 }
 /* CTE DB SE-A 6.3.2.5: a, b factores de distribución (0 empotrado, 1 articulado). Un pilar biarticulado no da rigidez lateral: pandea entre sus nudos */
 const betaCTE = (a, b, tras) => !tras ? Math.min(1, (1 + 0.145 * (a + b) - 0.265 * a * b) / (2 - 0.364 * (a + b) - 0.247 * a * b)) : a > 0.999 && b > 0.999 ? 1 : Math.max(1, Math.sqrt((1 - 0.2 * (a + b) - 0.12 * a * b) / (1 - 0.8 * (a + b) + 0.6 * a * b)));
@@ -271,7 +273,7 @@ function comprobarPieza(C, R, z, casos = R.casos) {
   }
   const d = datosAcero(z.sec), ej = E[0].ej, u = z.ac || {}, T = tramosPandeo(C, z, E), ud = unionDoble(z, L), trasl = h => R.ana && R.ana.seg ? 0 : Math.abs(h[0]) >= Math.abs(h[1]) ? G.tx : G.ty, viga = !T.pilar && Math.abs(ej.x[2]) < 0.7;
   // longitudes de pandeo: en pilares, según la rigidez de sus nudos; en las demás barras, la distancia entre arriostramientos
-  const monta = (l, eje, dado) => l.map((q, i) => { const t = { ...q, L: q.L * 1000, sa: i > 0 ? l[i - 1].L * 1000 : 0, sb: i < l.length - 1 ? l[i + 1].L * 1000 : 0, fin: i === l.length - 1 }, tr = T.pilar && trasl(eje === 'y' ? ej.z : ej.y), b = dado ? { b: dado } : T.pilar && !(R.ana && R.ana.seg) ? betaPilar(C, z, t, ej, eje, tr) : { b: 1 }; return { ...t, ...b, n0: q.a.id, n1: q.b.id, tr, Lk: b.b * t.L }; });
+  const monta = (l, eje, dado) => l.map((q, i) => { const h = eje === 'y' ? ej.z : ej.y, seg = R.ana && R.ana.seg, lib = (i === 0 && sueltaEn(m, z.bs[0], 0, h) ? 1 : 0) + (i === l.length - 1 && sueltaEn(m, z.bs[z.bs.length - 1], 1, h) ? 2 : 0) /* extremos que deslizan de través */, t = { ...q, L: q.L * 1000, sa: i > 0 ? l[i - 1].L * 1000 : 0, sb: i < l.length - 1 ? l[i + 1].L * 1000 : 0, fin: i === l.length - 1, lib }, tr = T.pilar ? trasl(h) || (lib && !seg ? 1 : 0) : lib && !seg ? 1 : 0, b = dado ? { b: dado } : T.pilar && !seg ? betaPilar(C, z, t, ej, eje, tr) : { b: lib && !(seg && T.pilar) ? 2 : 1 }; return { ...t, ...b, n0: q.a.id, n1: q.b.id, tr, Lk: b.b * t.L }; });
   const ty = monta(T.y, 'y', u.by), tz = monta(T.z, 'z', u.bz), pares = ty.flatMap(a => tz.filter(b => Math.min(a.s1, b.s1) - Math.max(a.s0, b.s0) > 1e-6).map(b => [a, b]));
   const en = (P, t) => P.filter(q => q.x >= t.s0 - 1e-6 && q.x <= t.s1 + 1e-6), mx = (l, k) => l.reduce((a, q) => Math.max(a, Math.abs(q.S[k])), 0), val = (P, x, k) => P.reduce((a, q) => Math.abs(q.x - x) < Math.abs(a.x - x) ? q : a).S[k], tres = (P, t, k) => [t.s0, (t.s0 + t.s1) / 2, t.s1].map(x => val(P, x, k)), comp = P => Math.max(0, ...P.map(q => -q.S[0]));
   const ang = d.tipo === 'L' && !d.D && u.ua !== 'no', ap = d.q, Aten = ang && (u.ua === 'menor') && ap.h !== ap.b ? (2 * Math.min(ap.h, ap.b) - ap.t) * ap.t : d.A;
@@ -291,7 +293,7 @@ function comprobarPieza(C, R, z, casos = R.casos) {
     for (const [a, b] of pares) {
       const Py = en(PE, a), Pz = en(P, b), Nz = comp(Pz), N = Math.max(comp(Py), Nz), Mm = mx(Pz, 4), Me = cart ? mx(en(PE, b), 4) : Mm, My = Math.max(mx(Py, 4), Me), Mz = mx(Pz, 5), l3 = tres(P, b, 4); if (N < 1 && Mm < 1) continue;
       const cu = [0.25, 0.5, 0.75].map(k => Math.abs(val(P, b.s0 + (b.s1 - b.s0) * k, 4))), C1 = Mm > 1 && !u.lt ? Math.min(2.5, 12.5 * Mm / (2.5 * Mm + 3 * cu[0] + 4 * cu[1] + 3 * cu[2])) : 1, arriba = Pz.reduce((x, q) => Math.abs(q.S[4]) > Math.abs(x.S[4]) ? q : x).S[4] * (ej.z[2] < -0.5 ? -1 : 1) < 0;
-      const o = { Ly: a.Lk, Lz: b.Lk, Lt: u.lt ? u.lt * 1000 : b.L, C1, C2zg: viga && G.zg && arriba && Math.abs(l3[1] - (l3[0] + l3[2]) / 2) > 0.02 * Mm ? 0.45 * d.h / 2 : 0, arriba: Pz.reduce((x, q) => Math.abs(q.S[4]) > Math.abs(x.S[4]) ? q : x).S[4] < 0, Cmy: a.tr ? 0.9 : cmAcero(tres(PE, a, 4)), Cmz: b.tr ? 0.9 : cmAcero(tres(P, b, 5)), CmLT: cmAcero(l3), bb: ang }; if (cart && Mm > 1 && Me < Mm) o.Mcr = mcrAcero(d, o.Lt, C1, o.C2zg, o.arriba) * Me / Mm; // la ley de momentos es la real; el momento, el equivalente
+      const o = { Ly: a.Lk, Lz: b.Lk, Lt: u.lt ? u.lt * 1000 : b.L * (b.lib ? 2 : 1), C1, C2zg: viga && G.zg && arriba && Math.abs(l3[1] - (l3[0] + l3[2]) / 2) > 0.02 * Mm ? 0.45 * d.h / 2 : 0, arriba: Pz.reduce((x, q) => Math.abs(q.S[4]) > Math.abs(x.S[4]) ? q : x).S[4] < 0, Cmy: a.tr ? 0.9 : cmAcero(tres(PE, a, 4)), Cmz: b.tr ? 0.9 : cmAcero(tres(P, b, 5)), CmLT: cmAcero(l3), bb: ang }; if (cart && Mm > 1 && Me < Mm) o.Mcr = mcrAcero(d, o.Lt, C1, o.C2zg, o.arriba) * Me / Mm; // la ley de momentos es la real; el momento, el equivalente
       let txt = '', d2 = d, NN = N, MM = My, Mzz = Mz, q = null;
       if (pres) { // el cordón más cargado, como barra suelta entre presillas
         q = cordonPresillas(ud, N, Mz, mx(Pz, 1), b.Lk, tp); if (q.mal) { pon('est', 'Estabilidad', 'Compresión y flexión con pandeo', 'EN 1993-1-1 6.4', 9.99, `N = ${_ekN(N)} supera la carga crítica del conjunto empresillado: Ncr = ${_ekN(q.Ncr)}, Sv = ${_ekN(q.Sv)}`, c.nombre); continue; }

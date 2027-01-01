@@ -243,8 +243,13 @@ class Visor {
     for (const b of this.m.piezas()) {
       if (!this.veBarra(b.id)) continue; const a = this.m.pos(b.i), c = this.m.pos(b.j), sel = this.sel.barras.has(b.id), col = ((this.colorDe && this.colorDe(b)) || colorSeccion(b.sec)).map(v => Math.round(v * 190)).join();
       const ti = anc && esTirante(b.sec) ? this._tirante(b, anc) || [a, c] : null; let s = null;
+      if (esPantalla(b.sec) && (!solido || sel)) { const w = pantallas(this.m).find(q => q.z.id === b.id); if (w) { const A = esquinasPan(w, w.z0), D = esquinasPan(w, w.z1), k = sel ? NARANJA_CSS : `rgb(${col})`; A.forEach((p, i) => { const j = (i + 1) % 4; lin(p, A[j], k, 1.5); lin(D[i], D[j], k, 1.5); lin(p, D[i], k, 1.5); }); } }
       if (!solido) s = lin(a, c, sel ? NARANJA_CSS : `rgb(${col})`, sel ? 4 : 2.5); else if (sel) s = lin(...(ti || [a, c]), NARANJA_CSS, 1.5, [6, 4]); else if (ti) s = lin(...ti, `rgb(${col})`, 2); // visible aunque sea muy fino
-      for (const [r, t] of [[b.ri, 0.06], [b.rj, 0.94]]) if (r && !esTirante(b.sec)) { const p = this.proyectar(V.add(a, V.mul(V.sub(c, a), t))); if (p) { const R = Math.min(4.5, V.len(V.sub(c, a)) * this.esc(p[2]) * 0.05); if (R < 1) continue; g.beginPath(); g.arc(p[0], p[1], R, 0, 7); g.fillStyle = '#fff'; g.fill(); g.strokeStyle = '#b3261e'; g.lineWidth = Math.min(1.8, R * 0.5); g.stroke(); } }
+      for (const [r, t, lado] of [[b.ri, 0.06, 0], [b.rj, 0.94, 1]]) if (r && !esTirante(b.sec)) { const P0 = V.add(a, V.mul(V.sub(c, a), t)), p = this.proyectar(P0); if (p) { const R = Math.min(4.5, V.len(V.sub(c, a)) * this.esc(p[2]) * 0.05); if (R < 1) continue; g.beginPath(); g.arc(p[0], p[1], R, 0, 7); g.fillStyle = '#fff'; g.fill(); g.strokeStyle = '#b3261e'; g.lineWidth = Math.min(1.8, R * 0.5); g.stroke();
+        if (r === 2) for (const v of dirsDeslizante(this.m, b.bs[lado ? b.bs.length - 1 : 0], lado)) { // deslizante: flecha doble en cada dirección libre
+          const k = 1 / this.esc(p[2]), P = s => this.proyectar(V.add(P0, V.mul(v, s * k))), [q0, q1] = [P(-3.6 * R), P(3.6 * R)]; if (!q0 || !q1) continue; const u = [q1[0] - q0[0], q1[1] - q0[1]], n = Math.hypot(...u); if (n < 4) continue; const ex = u[0] / n, ey = u[1] / n;
+          for (const [q, s] of [[q0, -1], [q1, 1]]) { g.beginPath(); g.moveTo(p[0] + s * ex * R, p[1] + s * ey * R); g.lineTo(q[0], q[1]); g.moveTo(q[0] - s * ex * R - ey * R * 0.7, q[1] - s * ey * R + ex * R * 0.7); g.lineTo(q[0], q[1]); g.lineTo(q[0] - s * ex * R + ey * R * 0.7, q[1] - s * ey * R - ex * R * 0.7); g.stroke(); }
+        } } }
       if (this.op.ejes && V.len(V.sub(c, a)) > TOL) {
         const e = ejesLocales(a, c, b.giro), m = V.mul(V.add(a, c), 0.5), k = Math.min(0.6, V.len(V.sub(c, a)) * 0.2);
         for (const [q, cc] of [['x', '#c62828'], ['y', '#2e7d32'], ['z', '#1565c0']]) { const s2 = lin(m, V.add(m, V.mul(e[q], k)), cc, 2); if (s2) txt(q, s2[1][0] + 4, s2[1][1], cc); }
@@ -255,7 +260,7 @@ class Visor {
     if (this.capaCalculo) this.capaCalculo(g, lin, txt);
     const inter = this.m.intermedios(), rot = [];
     for (const n of this.m.nudos) {
-      const p = this.veNudo(n.id) && this.proyectar([n.x, n.y, n.z]); if (!p) continue; const sel = this.sel.nudos.has(n.id);
+      if (n.au && !this.sel.nudos.has(n.id)) continue; /* los del eje de un muro los lleva el programa */ const p = this.veNudo(n.id) && this.proyectar([n.x, n.y, n.z]); if (!p) continue; const sel = this.sel.nudos.has(n.id);
       if (n.ap.some(Boolean) && !(this.ocultaApoyo && this.ocultaApoyo(n.id))) this._apoyo(g, n, p, sel);
       g.beginPath(); g.arc(p[0], p[1], sel ? 5.5 : inter.has(n.id) ? 2.5 : 3.5, 0, 7); g.fillStyle = sel ? NARANJA_CSS : '#17232e'; g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 1; g.stroke();
       if (this.op.nudos) rot.push({ t: 'N' + n.id, x: p[0] + 8, y: p[1] - 9, o: sel ? 0 : inter.has(n.id) ? 2 : 1 });
@@ -313,21 +318,31 @@ class Visor {
   }
 
   /* --- selección --- */
-  nudoBajo(x, y, r = 11) { let m = null, d = r; this._B = this.base(); for (const n of this.m.nudos) { const p = this.veNudo(n.id) && this.proyectar([n.x, n.y, n.z]); if (!p) continue; const e = Math.hypot(p[0] - x, p[1] - y); if (e < d - 0.01 || (m && Math.abs(e - d) <= 0.01 && p[2] < m.z)) { d = e; m = { n, z: p[2] }; } } this._B = null; return m && m.n; }
+  nudoBajo(x, y, r = 11) { let m = null, d = r; this._B = this.base(); for (const n of this.m.nudos) { const p = !n.au && this.veNudo(n.id) && this.proyectar([n.x, n.y, n.z]); if (!p) continue; const e = Math.hypot(p[0] - x, p[1] - y); if (e < d - 0.01 || (m && Math.abs(e - d) <= 0.01 && p[2] < m.z)) { d = e; m = { n, z: p[2] }; } } this._B = null; return m && m.n; }
   /* Para seleccionar: un nudo intermedio solo gana a su barra si se pincha justo encima */
   nudoElegido(x, y) { const n = this.nudoBajo(x, y); return n && this.m.intermedios().has(n.id) ? this.nudoBajo(x, y, 5) : n; }
-  /* ancho = true amplía la zona sensible al canto visible de la barra */
+  /* Pantalla que se ve en ese punto: la más cercana por el rayo. Con el punto p del plano de trabajo dentro de una, esa */
+  pantallaBajo(x, y, p = null) {
+    const R = this.rayo(x, y); let m = null, t = Infinity;
+    for (const w of pantallas(this.m)) { if (!this.veBarra(w.b.id)) continue; if (p && dentroPantalla(w, p)) return w; const h = puntoEnPantalla(w, R, 0); if (h && h.t < t) { t = h.t; m = w; } }
+    return m;
+  }
+  fondoPantalla(w, x, y) { const R = this.rayo(x, y), h = puntoEnPantalla(w, R, 0), p = h && this.proyectar(V.add(R.o, V.mul(R.d, h.t))); return p ? p[2] : Infinity; }
+  /* ancho = true amplía la zona sensible al canto visible de la barra; en un muro, a todas sus caras */
   barraBajo(x, y, ancho, ids) {
-    let m = null, d = Infinity; this._B = this.base();
+    let m = null, d = Infinity, z = Infinity; const vale = b => !ids || (typeof ids === 'function' ? ids(b) : ids.includes(b.id)); this._B = this.base();
     for (const b of this.m.barras) {
-      if (!this.veBarra(b.id) || (ids && !(typeof ids === 'function' ? ids(b) : ids.includes(b.id)))) continue;
+      if (!this.veBarra(b.id) || !vale(b) || (ancho && esPantalla(b.sec))) continue;
       const a = this.m.pos(b.i), c = this.m.pos(b.j), s = this.proyectarSeg(a, c); if (!s) continue;
       const u = [s[1][0] - s[0][0], s[1][1] - s[0][1]], L = u[0] ** 2 + u[1] ** 2, t = L ? Math.max(0, Math.min(1, ((x - s[0][0]) * u[0] + (y - s[0][1]) * u[1]) / L)) : 0;
       const e = Math.hypot(s[0][0] + u[0] * t - x, s[0][1] + u[1] * t - y); let tol = 8;
       if (ancho && this.op.solido) { const p = propiedades(b.sec); tol = Math.max(8, Math.max(p.b, p.h) / 2000 * this.esc(s[0][2] + (s[1][2] - s[0][2]) * t)); }
-      if (e <= tol && e / tol < d) { d = e / tol; m = b; }
+      if (e <= tol && e / tol < d) { d = e / tol; m = b; z = s[0][2] + (s[1][2] - s[0][2]) * t; }
     }
-    this._B = null; return m;
+    this._B = null; if (ancho) { // un muro gana a lo que tapa
+      const w = this.pantallaBajo(x, y), b = w && w.z.bs.find(vale); if (b && (!m || (this.op.solido && this.fondoPantalla(w, x, y) < z - 0.02))) m = b;
+    }
+    return m;
   }
   /* parámetro 0..1 del punto de la barra más próximo al rayo del cursor */
   puntoEnBarra(b, x, y) {
@@ -345,6 +360,6 @@ class Visor {
       return t0 <= t1;
     }).map(b => b.id));
     if (!cruz) { const z = new Set(this.m.barras.filter(b => !barras.has(b.id)).map(b => b.pz)); this.m.barras.forEach(b => { if (z.has(b.pz)) barras.delete(b.id); }); } // la barra entera ha de quedar dentro
-    return { nudos, barras };
+    this.m.nudos.forEach(n => { if (n.au) nudos.delete(n.id); }); return { nudos, barras };
   }
 }

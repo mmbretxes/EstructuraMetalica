@@ -185,12 +185,26 @@ function mallaArticulada(r, m, fuera = new Set()) {
   if (rig) { for (const { o, a, b, c } of solidosUnion(rig)) prisma([o, V.add(o, a), V.add(V.add(o, a), b), V.add(o, b)], c, CHAPA_3D); for (const x of solidosTesta(rig)) if (vista(rig.J.vigas[x.i].b)) prisma(x.B, x.h, x.tipo === 'testa' ? CHAPA_3D : COL_VIG.tornillo); for (const v of rig.J.vigas) if (v.ca && vista(v.b)) for (const x of solidosCartela(rig.J, v)) prisma(x.B, x.h, GRIS_3D); }
   J.mira = D.ti === 'cha' ? -caraChapa(J.v[0]) : 0; return { T, A, rot, dirs, barras, cordones, chapas };
 }
-const mallaNudo = (r, m, fuera) => (r.J.pil ? mallaArticulada : r.J.vig ? mallaViguetas : r.J.anc ? mallaAnclaje : r.J.cel ? mallaCelosia : mallaUnion)(r, m, fuera);
+/* Malla de las placas sobre hormigón de un nudo: el hormigón, solo con sus aristas para que se vean los pernos; en color, las barras de la placa que se mira */
+function mallaHor(r, m, fuera = new Set()) {
+  const { J } = r, G3 = mallador(r), { T, A, rot, dirs, cordones, chapas, prisma } = G3, barras = new Map(), piezaDe = b => m.pieza(b.id).id, vista = b => !fuera.has(piezaDe(b)), anota = b => { if (b.sec.mat !== 'hormigon') barras.set(piezaDe(b), 'B' + piezaDe(b)); }, act = new Set(r.act.J.L.map(x => x.b.id)), osc = [0.42, 0.46, 0.5];
+  const cerca = Math.max(...r.L.map(q => q.p ? Math.max(q.p.Bx, q.p.By, (q.C.length ? q.p.hc : 0) + 100) / 1000 : 0.3));
+  restoNudo(m, J, G3, new Set(m.barras.filter(b => b.sec.mat === 'hormigon').map(b => b.id)), Math.max(...r.L.flatMap(q => q.J.L.map(x => x.cara))) + Math.min(1.2, Math.max(0.4, 1.3 * cerca)), vista, anota, b => `B${piezaDe(b)} · ${nombreSeccion(b.sec)}`, b => act.has(b.id) ? colorSeccion(b.sec) : GRIS_3D);
+  const hechos = new Set(); for (const q of r.L) {
+    const { lim: l, zap: z } = q.J, P = (x, y, k) => puntoHor(q, x, y, k), p = q.p || { px: 0, py: 0, Bx: 300, By: 300, L: 200 }, c = (v, a, b) => Math.max(a, Math.min(b, v)), x = [c(p.px - p.Bx / 2 - 250, z.x0, z.x1), c(p.px + p.Bx / 2 + 250, z.x0, z.x1)], y = [c(p.py - p.By / 2 - 250, z.y0, z.y1), c(p.py + p.By / 2 + 250, z.y0, z.y1)], h = -Math.min(z.h, p.L + 200), v = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([a, b]) => [x[a], y[b]]); if (hechos.has(q.J.so.pz + JSON.stringify(q.J.n))) continue; hechos.add(q.J.so.pz + JSON.stringify(q.J.n));
+    v.forEach(([a, b], i) => { const [a2, b2] = v[(i + 1) % 4]; A.push(...P(a, b, 0), ...q.J.n, ...osc, ...P(a2, b2, 0), ...q.J.n, ...osc, ...P(a, b, h), ...q.J.n, ...osc, ...P(a2, b2, h), ...q.J.n, ...osc, ...P(a, b, 0), ...q.J.n, ...osc, ...P(a, b, h), ...q.J.n, ...osc); }); if (mismaCara(q, r.act)) /* el fondo, solo el de la placa que se edita: los de las otras la taparían */ T.push(...[P(x[0], y[0], h), P(x[1], y[0], h), P(x[1], y[1], h), P(x[0], y[0], h), P(x[1], y[1], h), P(x[0], y[1], h)].flatMap(k => [...k, ...q.J.n, 0.88, 0.89, 0.87]));
+  }
+  for (const q of r.L) if (q.J.L.some(x => vista(x.b))) for (const s of solidosHor(q)) { prisma(s.B, s.h, colorHor(q, s.tipo, q === r.act || q.k === r.act.k)); chapas.push({ ...s, k: q.k }); }
+  return { T, A, rot, dirs, barras, cordones, chapas };
+}
+const colorHor = (r, tipo, act = true) => { const base = tipo === 'placa' || tipo === 'cartela' ? CHAPA_3D : [0.36, 0.4, 0.45]; return !act ? GRIS_3D : r.sin || r.cumple ? !r.sin && r.eta > 0.9 && tipo === 'placa' ? [0.95, 0.74, 0.30] : base : tipo === 'placa' ? [0.90, 0.42, 0.37] : base; };
+const mallaNudo = (r, m, fuera) => (r.J.hor ? mallaHor : r.J.pil ? mallaArticulada : r.J.vig ? mallaViguetas : r.J.anc ? mallaAnclaje : r.J.cel ? mallaCelosia : mallaUnion)(r, m, fuera);
 
 /* Visor propio del editor de uniones: gira alrededor del nudo recortado */
 class VisorUnion extends Visor {
   constructor(a, b) { super(a, b, null); this.malla = null; this.J = null; this.op.rejilla = false; this.pedida = ''; this.movida = false; this._t = ''; this.fuera = new Set(); }
-  poner(r, m) { const O = m.pos(r.J.id), otro = !this.J || this.J.id !== r.J.id || V.len(V.sub(O, this.O)) > 1e-6 || this.r.act !== r.act || !this.J.anc !== !r.J.anc; if (!this.J || this.J.id !== r.J.id) this.fuera.clear(); this.J = r.J; this.O = O; this.r = r; this.mod = m; this.malla = mallaNudo(r, m, this.fuera); this._lim = null; if (otro) this.pedida = '3D'; this.refrescar(); }
+  queAct(r) { return r.act && r.act.k ? r.act.k : r.act; } // una placa recalculada sigue siendo la misma: no se mueve la vista
+  poner(r, m) { const O = m.pos(r.J.id), otro = !this.J || this.J.id !== r.J.id || V.len(V.sub(O, this.O)) > 1e-6 || this.queAct(this.r) !== this.queAct(r) || !this.J.anc !== !r.J.anc; if (!this.J || this.J.id !== r.J.id) this.fuera.clear(); this.J = r.J; this.O = O; this.r = r; this.mod = m; this.malla = mallaNudo(r, m, this.fuera); this._lim = null; if (otro) this.pedida = '3D'; this.refrescar(); }
   ocultar(id, si) { if (si) this.fuera.add(id); else this.fuera.delete(id); this.malla = mallaNudo(this.r, this.mod, this.fuera); this.refrescar(); }
   limites() {
     if (!this._lim) { const a = [1e9, 1e9, 1e9], b = [-1e9, -1e9, -1e9], T = this.malla ? this.malla.T : []; for (let i = 0; i < T.length; i += 9) for (let c = 0; c < 3; c++) { a[c] = Math.min(a[c], T[i + c]); b[c] = Math.max(b[c], T[i + c]); } this._lim = T.length ? [a, b] : [[-1, -1, -1], [1, 1, 1]]; }

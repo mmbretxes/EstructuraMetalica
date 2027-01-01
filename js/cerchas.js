@@ -52,19 +52,37 @@ const CERCHAS = {
   arco:     { nombre: 'Cordón superior curvo', par: 2, min: 4, gen: (n, h) => _cordones(n, i => 4 * h * i * (n - i) / (n * n), { dia: 'sube' }), nota: 'Los nudos superiores siguen una parábola. El cordón se forma con tramos rectos.' },
 };
 
+/* Cerchas en voladizo: arrancan de un pilar o de un muro, en s = 0, y acaban en la punta, en s = 1. El canto se mide en vertical, hacia abajo (lo habitual) o hacia arriba.
+   Las diagonales van de arriba, en el lado del arranque, a abajo, en el de la punta: con cargas hacia abajo trabajan a tracción. Sin montante en el arranque, porque ahí está el soporte; con arranque: true, lo lleva */
+function _voladizo(n, y, { abajo = true, arranque = false } = {}) {
+  const g = _cordones(n, y, { dia: abajo ? 'sube' : 'baja', simetrica: false }), otro = { inf: 'sup', sup: 'inf' };
+  return { nodos: g.nodos, barras: g.barras.filter(b => arranque || b[3] !== 'm0').map(b => abajo && otro[b[2]] ? [b[0], b[1], otro[b[2]], otro[b[3]], b[4], b[5]] : b) };
+}
+const CERCHAS_VOL = {
+  volTri: { nombre: 'Voladizo triangular', vol: true, par: 1, min: 2, gen: (n, h, h0, o) => _voladizo(n, i => h * (1 - i / n), o), nota: 'Arranca de un pilar o de un muro y acaba en punta. Con cargas hacia abajo, las diagonales trabajan a tracción.' },
+  volRec: { nombre: 'Voladizo rectangular', vol: true, par: 1, min: 1, gen: (n, h, h0, o) => _voladizo(n, () => h, o), nota: 'Arranca de un pilar o de un muro, con el mismo canto hasta la punta. Con cargas hacia abajo, las diagonales trabajan a tracción.' },
+};
+const tipoCercha = k => CERCHAS[k] || CERCHAS_VOL[k];
+
 /* Número de tramos más próximo al paso pedido que admite el tipo */
-function tramosCercha(tipo, L, paso) { const c = CERCHAS[tipo]; return c.par ? Math.max(c.min, c.par * Math.round(L / paso / c.par)) : 0; }
+function tramosCercha(tipo, L, paso) { const c = tipoCercha(tipo); return c.par ? Math.max(c.min, c.par * Math.round(L / paso / c.par)) : 0; }
 
 /* Cercha situada entre A y B. lado: giro en grados del canto alrededor de AB; 0 = hacia arriba */
-function situarCercha(tipo, A, B, { h, h0, paso, lado }) {
-  const c = CERCHAS[tipo], d = V.sub(B, A), L = V.len(d); if (L < 0.05) throw new Error('Los dos apoyos están en el mismo punto.');
+function situarCercha(tipo, A, B, { h, h0, paso, lado, arranque }) {
+  const c = tipoCercha(tipo), d = V.sub(B, A), L = V.len(d); if (L < 0.05) throw new Error(c.vol ? 'El arranque y la punta están en el mismo punto.' : 'Los dos apoyos están en el mismo punto.');
+  if (c.vol && Math.hypot(d[0], d[1]) < 0.1 * L) throw new Error('El voladizo no puede ir en vertical: elige una punta más separada del soporte.');
   if (!(h > 0)) throw new Error('Escribe una altura mayor que cero.'); if (c.h0 && !(h0 > 0)) throw new Error('Escribe una altura en los apoyos mayor que cero.');
   if (c.par && !(paso > 0)) throw new Error('Escribe un paso mayor que cero.');
   const n = tramosCercha(tipo, L, paso); if (n > 200) throw new Error('Salen más de 200 tramos. Aumenta el paso.');
-  const u = V.norm(d), up = Math.hypot(u[0], u[1]) < 1e-4 ? [1, 0, 0] : V.norm(V.sub([0, 0, 1], V.mul(u, u[2]))), v = rotar(up, u, lado), g = c.gen(n, h, h0);
-  return { L, n, paso: n ? L / n : 0, barras: g.barras, puntos: g.nodos.map(([s, y], i) => s === 0 && y === 0 ? A : s === 1 && y === 0 ? B : V.add(A, V.add(V.mul(d, s), V.mul(v, y)))) };
+  const u = V.norm(d), up = Math.hypot(u[0], u[1]) < 1e-4 ? [1, 0, 0] : V.norm(V.sub([0, 0, 1], V.mul(u, u[2]))), v = c.vol && lado % 180 === 0 ? [0, 0, lado ? -1 : 1] : rotar(up, u, lado), g = c.gen(n, h, h0, { abajo: lado === 180, arranque });
+  return { ...(c.vol ? { otro: V.add(A, V.mul(v, h)) } : {}), L, n, paso: n ? L / n : 0, barras: g.barras, puntos: g.nodos.map(([s, y], i) => s === 0 && y === 0 ? A : s === 1 && y === 0 ? B : V.add(A, V.add(V.mul(d, s), V.mul(v, y)))) };
 }
 
+/* ¿Hay en ese punto algo a lo que agarrarse: un muro, una barra o un apoyo? */
+function haySoporte(m, p) {
+  if (pantallaEn(m, p)) return true; const n = m.nudoEn(p); if (n && n.ap.some(Boolean)) return true;
+  return m.barras.some(b => { if (esTirante(b.sec)) return false; const a = m.pos(b.i), u = V.sub(m.pos(b.j), a), L = V.len(u); if (L < TOL) return false; const t = V.dot(V.sub(p, a), u) / L; return t > -TOL && t < L + TOL && V.len(V.sub(p, V.add(a, V.mul(u, t / L)))) < TOL; });
+}
 /* Añade al modelo la cercha situada. secs: sección por tipo de barra. Devuelve los id creados */
 function crearCercha(m, r, secs, art) {
   if (esTirante(secs.sup) || esTirante(secs.inf)) throw new Error('Los cordones no pueden ser tirantes. Ponles un perfil.');

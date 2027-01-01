@@ -5,9 +5,9 @@
 const MATERIALES = {
   acero:    { nombre: 'Acero',    color: [0.36, 0.52, 0.70], densidad: () => 7850,
               grados: { S235: 210000, S275: 210000, S355: 210000, S450: 210000 }, defecto: 'S275' },
-  // Ecm = 22000·(fcm/10)^0,3 con fcm = fck + 8 (Código Estructural / EC-2)
+  // Ecm = 22000·(fcm/10)^0,3 con fcm = fck + 8 (Código Estructural / EC-2); el árido y lo demás de cada hormigón, en hormigon.js
   hormigon: { nombre: 'Hormigón', color: [0.66, 0.67, 0.65], densidad: () => 2500,
-              grados: Object.fromEntries([25, 30, 35, 40, 45, 50].map(f => ['HA-' + f, Math.round(22000 * Math.pow((f + 8) / 10, 0.3))])), defecto: 'HA-25' },
+              grados: Object.fromEntries([25, 30, 35, 40, 45, 50, 55, 60, 70, 80, 90].map(f => ['HA-' + f, Math.round(22000 * Math.pow((f + 8) / 10, 0.3))])), defecto: 'HA-25' },
   // E0,mean según EN 338 (aserrada) y EN 14080 (laminada encolada)
   madera:   { nombre: 'Madera',   color: [0.80, 0.60, 0.36],
               densidad: g => ({ C16: 370, C18: 380, C24: 420, C30: 460, D30: 640, GL24h: 420, GL28h: 460, GL30h: 480, GL32h: 490 })[g],
@@ -185,7 +185,7 @@ function validarSeccion(s) {
     pos(s.b, s.h, s.t);
     if (2 * s.t >= Math.min(s.b, s.h)) throw new Error('El grosor es excesivo para el tubo');
   } else if (s.tipo === 'circ') pos(s.d);
-  else if (s.tipo === 'rect') pos(s.b, s.h);
+  else if (s.tipo === 'rect' || (s.tipo === 'pant' && s.mat === 'hormigon')) pos(s.b, s.h); // pant: pantalla, espesor b y largo h
   else throw new Error('Tipo de sección desconocido');
   return s;
 }
@@ -225,7 +225,7 @@ function propiedades(s) {
   if (Math.abs(R.Iyz) < 1e-6 * R.Iy) R.Iyz = 0;
   const m = (R.Iy + R.Iz) / 2, d = Math.hypot((R.Iy - R.Iz) / 2, R.Iyz);
   Object.assign(R, { b: y1 - y0, h: z1 - z0, y0, y1, z0, z1, Wy: R.Iy / Math.max(-z0, z1), Wz: R.Iz / Math.max(-y0, y1),
-    Imax: m + d, Imin: m - d, peso: R.A * 1e-6 * MATERIALES[s.mat].densidad(s.grado), E: MATERIALES[s.mat].grados[s.grado] });
+    Imax: m + d, Imin: m - d, peso: R.A * 1e-6 * (s.hor ? s.hor.den : MATERIALES[s.mat].densidad(s.grado)), E: s.hor ? ecmHor(fckDe(s), s.hor) : MATERIALES[s.mat].grados[s.grado] });
   _cacheProp.set(clave, R);
   return R;
 }
@@ -241,5 +241,5 @@ function nombreSeccion(s) {
   if (s.mat === 'acero') return s.doble ? `2 ${s.perfil} · ${nombreDoble(s)}${s.doble.sep ? `, s=${f(s.doble.sep)} mm` : ''}` : s.perfil;
   if (s.mat === 'aluminio') return `Tubo ${f(s.h)}×${f(s.b)}×${f(s.t)}`;
   const u = s.mat === 'hormigon' ? 10 : 1, t = u === 10 ? 'cm' : 'mm';
-  return s.tipo === 'circ' ? `Ø ${f(s.d / u)} ${t}` : `${f(s.b / u)}×${f(s.h / u)} ${t}`;
+  return s.tipo === 'circ' ? `Ø ${f(s.d / u)} ${t}` : `${s.tipo === 'pant' ? 'Muro ' : ''}${f(s.b / u)}×${f(s.h / u)} ${t}`;
 }

@@ -89,7 +89,7 @@ function pruebasArticuladas({ ok, cerca, ac }) {
     const D = todo(mod('HEB 300', [{ sec: 'IPE 200' }, { sec: 'IPE 500', dir: [-1, 0] }], { giro: 90, u: { ti: 'ang', an: 'L 90×9' } })), r = D.r; ok(r.J.v.every((v, i) => Math.abs(r.D.v[i].gs - (r.D.W - v.p.tw) / 2) < 1e-9 && Math.abs(r.D.v[i].gs + r.D.v[i].es - 90) < 1e-9), 'gramil de cada una');
   }
   { // un pilar de acero que sigue en otro material
-    for (const sec of [{ mat: 'madera', grado: 'C24', tipo: 'rect', b: 200, h: 200 }, { mat: 'hormigon', grado: 'HA-25', tipo: 'rect', b: 300, h: 300 }]) { const m = mod('HEB 200', [{ sec: 'IPE 200' }]); m.cambiar(() => { m.barra(2).sec = validarSeccion(sec); }); const r = todo(m).r; ok(r && r.cumple && Number.isFinite(r.eta), 'pilar de acero y encima de ' + m.barra(2).sec.mat); }
+    for (const sec of [{ mat: 'madera', grado: 'C24', tipo: 'rect', b: 200, h: 200 }, { mat: 'aluminio', grado: '6063-T6', tipo: 'tubo', h: 100, b: 100, t: 5 }]) { const m = mod('HEB 200', [{ sec: 'IPE 200' }]); m.cambiar(() => { m.barra(2).sec = validarSeccion(sec); }); const r = todo(m).r; ok(r && r.cumple && Number.isFinite(r.eta), 'pilar de acero y encima de ' + m.barra(2).sec.mat); }
   }
   { // viga que sube o baja desde el alma: si llega, no lleva entallas ni chapa larga
     for (const pte of [-0.1, -0.03, 0.03, 0.1]) { const s = una('HEB 200', { sec: 'IPE 200', pte }, { giro: 90 }).r, c = una('HEB 200', { sec: 'IPE 200', pte }, { giro: 90, art: 'cha' }).r, g = una('HEB 200', { sec: 'IPE 400', pte }, { giro: 90 }).r; ok(!s.D.v[0].ln && !s.J.v[0].fuera && c.D.gh === 10 && !c.avisos.length, `IPE 200 al alma con pendiente ${pte}`); ok(g.J.v[0].fuera && g.D.v[0].ln > 90, `y la IPE 400 no cabe, con pendiente ${pte}`); }

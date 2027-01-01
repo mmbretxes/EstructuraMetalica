@@ -16,6 +16,7 @@ function _enNudo(R, v, c) {
 /* ---------- Al costado del pilar ---------- */
 /* El nudo, o el motivo por el que no se puede hacer. T: barras de la cercha en su plano, de normal N; col: tramos del pilar que llegan al nudo */
 function nudoLateral(m, id, T, T0, col, N, info, ver) {
+  if (T.some(q => (q.lado ? q.b.rj : q.b.ri) === 2)) return `una barra de la cercha ${POR_DESL}`;
   const ab = col.find(q => q.d[2] < -0.8), ar = col.find(q => q.d[2] > 0.8); if (!ab) return 'ahí nace un pilar que descansa en la cercha'; if (ab.b.sec.mat !== 'acero') return 'el pilar no es de acero'; if (info.inglete) return 'el pilar cambia de dirección justo ahí';
   const k = familiaCel(ab.b.sec); if (!['I', 'RHS', 'CHS'].includes(k)) return 'el pilar no es un perfil en I, en H ni un tubo de una sola pieza'; if (Math.abs(V.dot(ab.d, N)) > 0.05) return 'el pilar está inclinado fuera del plano de la cercha';
   let h = V.norm(V.cross([0, 0, 1], N)); if (h[0] < -1e-6 || (Math.abs(h[0]) <= 1e-6 && h[1] < 0)) h = V.mul(h, -1); let up = V.cross(N, h); if (up[2] < 0) up = V.mul(up, -1); const yc = V.cross(h, up), t = V.mul(ab.d, -1), th = [V.dot(t, h), V.dot(t, up)], s = V.add(V.mul(h, -th[1]), V.mul(up, th[0])), mi = q => miembroCel(m, q, t, s, yc);

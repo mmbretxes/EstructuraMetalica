@@ -16,7 +16,7 @@ function vanoCartela(m, b, lado) {
 const luzViga = (m, b, lado) => tramosViga(m, b, lado, true).reduce((s, q) => s + m.largo(q.b), 0);
 /* Nudos que sostienen una viga: con apoyo vertical o con pilar */
 function nudosSosten(m) {
-  const k = 'sosten'; if (m._memo && m._memo.has(k)) return m._memo.get(k); const P = encuentros(m).pilares, S = new Set(m.nudos.filter(n => n.ap[2]).map(n => n.id)); for (const b of m.barras) if (P.has(b.id)) { S.add(b.i); S.add(b.j); } if (m._memo) m._memo.set(k, S); return S;
+  const k = 'sosten'; if (m._memo && m._memo.has(k)) return m._memo.get(k); const P = encuentros(m).pilares, S = new Set([...m.nudos.filter(n => n.ap[2]).map(n => n.id), ...enganches(m).de.keys()]); for (const b of m.barras) if (P.has(b.id)) { S.add(b.i); S.add(b.j); } if (m._memo) m._memo.set(k, S); return S;
 }
 /* Tramos de una viga desde un nudo hasta el primer sostén, o hasta donde se corta o acaba: [{b, id}], con el nudo en que termina cada uno.
    sigue: si acaba en otra viga que la continúa sin articular (un empalme, una cumbrera, un quiebro), sigue por ella */
@@ -91,12 +91,13 @@ function cartelasCalculo(m) {
 function cartelaEn(l, x) { for (const q of l || []) { const a = (x - q.nudo) * q.dir, s = (x - q.cara) * q.dir * 1000; if (a > -1e-9 && s < q.c.L - 1e-3) return { q, s: Math.max(0, s) }; } return null; }
 /* Rigidez a lo largo de un tramo flexible que empieza en o y mide L, o null si ninguna cartela lo toca */
 function perfilVariable(l, o, L, c, sec) {
+  if (esPantalla(sec)) { const p = propiedades(sec), GA = p.E * 1e3 / (2 * (1 + NU.hormigon)) * p.A * 1e-6 * 5 / 6, r = { ...c, GAy: GA, GAz: GA }; return { l: [], cortes: [], cortante: true, en: () => r }; } // un muro también se deforma por cortante, con 5/6 de su área
   const q = (l || []).filter(k => Math.max(k.nudo, k.fin) > o + 1e-6 && Math.min(k.nudo, k.fin) < o + L - 1e-6); if (!q.length) return null; const E = propiedades(sec).E * 1e3, G = E / (2 * (1 + NU.acero));
   const cortes = q.flatMap(k => [0, 0.25, 0.5, 0.75, 1].map(f => k.cara + (k.fin - k.cara) * f - o)).filter(x => x > 1e-9 && x < L - 1e-9).sort((a, b) => a - b);
   return { l: q, cortes, en: x => { const k = cartelaEn(q, o + x), r = k && rigidezCartela(k.q.d, k.q.c, k.s); return r ? { EA: E * r.A * 1e-6, EIy: E * r.I * 1e-12, EIz: E * r.Iz * 1e-12, GJ: G * r.J * 1e-12, ES: -k.q.c.zs * E * r.S * 1e-9 } : c; } };
 }
-/* Deformaciones de la sección [ε, –, –, θ', χy, χz] con unos esfuerzos: ε = u', χy = −w'', χz = v'' */
-const _defSec = (r, S) => { const ES = r.ES || 0, D = r.EA * r.EIy - ES * ES; return [(r.EIy * S[0] - ES * S[4]) / D, 0, 0, S[3] / r.GJ, (r.EA * S[4] - ES * S[0]) / D, S[5] / r.EIz]; };
+/* Deformaciones de la sección [ε, γy, γz, θ', χy, χz] con unos esfuerzos: ε = u', χy = −w'', χz = v''. Las de cortante, solo si se dan GAy y GAz */
+const _defSec = (r, S) => { const ES = r.ES || 0, D = r.EA * r.EIy - ES * ES; return [(r.EIy * S[0] - ES * S[4]) / D, r.GAy ? S[1] / r.GAy : 0, r.GAz ? S[2] / r.GAz : 0, S[3] / r.GJ, (r.EA * S[4] - ES * S[0]) / D, S[5] / r.EIz]; };
 const GAUSS5 = [[-0.9061798459386640, 0.2369268850561891], [-0.5384693101056831, 0.4786286704993665], [0, 0.5688888888888889], [0.5384693101056831, 0.4786286704993665], [0.9061798459386640, 0.2369268850561891]], _SIN_CARGA = { s: [], p: [] }, _uno6 = k => Array.from({ length: 6 }, (_, i) => +(i === k));
 function _puntosVar(L, va, mas = []) { const xs = [...new Set([0, L, ...va.cortes, ...mas.filter(x => x > 1e-9 && x < L - 1e-9)])].sort((a, b) => a - b), o = []; for (let i = 1; i < xs.length; i++) { const h = xs[i] - xs[i - 1]; if (h > 1e-12) for (const [g, w] of GAUSS5) o.push([xs[i - 1] + h * (g + 1) / 2, w * h / 2]); } return o; }
 /* Matriz de rigidez local de un tramo de sección variable, por flexibilidades: con el final fijo, F = ∫Bᵀ·f·B dx sobre las fuerzas del inicio */

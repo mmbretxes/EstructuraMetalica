@@ -131,3 +131,26 @@ function ejemploNaveCercha(doble, S = {}, ats = doble ? [4, 8] : [2, 4, 6, 8, 10
 
 /* La nave de 25 m, con las vigas y sus cartelas atornilladas a los pilares con chapa de testa */
 function ejemploNaveTesta() { const m = ejemploNaveCartelas(); m.cambiar(() => { m.nombre = 'Nave a dos aguas de 25 m con cartelas y chapa de testa'; m.uni = validarUni({ ...m.uni, rig: 'tes' }); }); return m; }
+
+/* Planta baja de hormigón con una pantalla de 6 m, planta alta de acero que nace en ella, y una marquesina de cerchas en voladizo cogidas a la pantalla. 12 × 6 m, plantas de 4 y 3 m */
+function ejemploMixta() {
+  const m = new Modelo(), hor = (b, h, grado, x = {}) => ({ mat: 'hormigon', grado, tipo: 'rect', b, h, hor: { ...HOR_DEF(), ...x } }), PIL = hor(400, 400, 'HA-30'), VIG = hor(300, 550, 'HA-25'), HEB = _perfil('HEB', 'HEB 180'), IPE = _perfil('IPE', 'IPE 300'), ATA = _perfil('IPE', 'IPE 220'), TUBO = _perfil('SHS', '□80×80×5'), FINO = _perfil('SHS', '□50×50×4'), COR = _perfil('IPE', 'IPE 100');
+  m.cambiar(() => {
+    const u = _constructor(m), una = u.barra; u.barra = (p, q, s, x) => una(p, q, s, { pz: m.sp++, ...x }); /* cada barra, de una pieza */ m.nombre = 'Planta baja de hormigón con pantalla, planta alta de acero y marquesina';
+    m.hip = [{ id: 1, nombre: 'Peso propio', tipo: 'perm', pp: 1 }, { id: 2, nombre: 'Forjados y cubierta', tipo: 'perm', pp: 0 }, { id: 3, nombre: 'Uso', tipo: 'usoB', pp: 0 }, { id: 4, nombre: 'Nieve', tipo: 'nieve', pp: 0 }, { id: 5, nombre: 'Viento +X', tipo: 'viento', pp: 0 }, { id: 6, nombre: 'Viento +Y', tipo: 'viento', pp: 0 }];
+    crearPantalla(m, { p: [0, 0, 0], largo: 6, esp: 0.25, alto: 7, rumbo: 90, lado: 0 }, hor(300, 300, 'HA-30', { amb: 'XC4' }), true, null); // a la intemperie: otro ambiente
+    for (const x of [6, 12]) for (const y of [0, 6]) { m.crearNudo([x, y, 0], APOYOS.empotrado.gdl); u.barra([x, y, 0], [x, y, 4], PIL); }
+    for (const y of [0, 6]) u.barra([0, y, 4], [12, y, 4], VIG); for (const x of [6, 12]) u.barra([x, 0, 4], [x, 6, 4], VIG);
+    for (const y of [0, 6]) { for (const x of [6, 9, 12]) u.barra([x, y, 4], [x, y, 7], HEB, { giro: 90 }); u.barra([0, y, 7], [12, y, 7], IPE); } // en las cabezas de los pilares y sobre las vigas
+    for (const x of [6, 9, 12]) u.barra([x, 0, 7], [x, 6, 7], ATA, { ri: 1, rj: 1 });
+    for (const y of [0.5, 3, 5.5]) crearCercha(m, situarCercha('volTri', [0, y, 6], [-3, y, 6], { h: 1, paso: 1, lado: 180 }), { sup: TUBO, inf: TUBO, mon: FINO, dia: FINO }, true);
+    for (const x of [-1, -2, -3]) u.lin(2, m.barra(u.barra([x, 0.5, 6], [x, 5.5, 6], COR)[0]).pz, 0.5);
+    u.barra([12, 0, 3], [13.5, 0, 3], ATA); const pz = (p, q) => m.piezas().find(z => { const a = m.pos(z.i), b = m.pos(z.j); return Math.min(V.len(V.sub(a, p)) + V.len(V.sub(b, q)), V.len(V.sub(a, q)) + V.len(V.sub(b, p))) < 1e-6; }).pz; // ménsula en el lateral de un pilar
+    u.lin(2, pz([12, 0, 3], [13.5, 0, 3]), 3); u.lin(3, pz([12, 0, 3], [13.5, 0, 3]), 3);
+    for (const y of [0, 6]) { u.lin(2, pz([0, y, 4], [12, y, 4]), 15); u.lin(3, pz([0, y, 4], [12, y, 4]), 9); u.lin(2, pz([0, y, 7], [12, y, 7]), 6); u.lin(4, pz([0, y, 7], [12, y, 7]), 3); }
+    for (const x of [-1, -2, -3]) u.lin(4, pz([x, 0.5, 6], [x, 5.5, 6]), 0.5);
+    const lat = (hip, p, q, v, dir) => m.cargas.push({ id: m._idCarga(), hip, t: 'lin', pz: pz(p, q), q1: v, q2: v, a: 0, b: 1, dir: { t: dir } });
+    for (const y of [0, 6]) lat(5, [12, y, 4], [12, y, 7], 3, 'X-'); lat(5, [0, 3, 0], [0, 3, 7], 5, 'X-'); for (const x of [6, 9, 12]) lat(6, [x, 0, 4], [x, 0, 7], 3, 'Y+'); lat(6, [6, 0, 0], [6, 0, 4], 3, 'Y+'); lat(6, [12, 0, 0], [12, 0, 4], 3, 'Y+');
+  });
+  return m;
+}

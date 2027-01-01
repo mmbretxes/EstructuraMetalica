@@ -69,7 +69,7 @@ function pruebasCimentacion({ ok, cerca }) {
   { // vuelos asimétricos: zapata fijada de 2,40 × 2,00 con 0,20 m de desplazamiento en X
     const f = { tipo: 'centrada', a: 2.4, b: 2, ox: 0.2 }, z = cimentar(modelo([[0, 0]], { 1: f })).zapatas[0], W = 25 * 2.4 * 2 * z.h, e = 0.2 * P / (P + W);
     ok([0.85, 1.25, 0.85, 0.85].every((v, i) => Math.abs(z.vuelos[i] - v) < 1e-9) && z.fija, 'asimétrica: vuelos ' + z.vuelos.map(v => v.toFixed(3))); cerca(z.T.max, (P + W) / 4.8 * (1 + 6 * e / 2.4), 1e-9, 'asimétrica: σmáx con e = N·0,20/(N + W)');
-    const Nd = 1.35 * P, pd = Nd / 4.8 * (1 + 6 * 0.2 / 2.4); cerca(z.E.MX, pd * 2 * (1.25 + 0.045) ** 2 / 2, 1e-9, 'asimétrica: flexión en el vuelo mayor');
+    const q = 1.35 * P / 4.8, L = 1.25 + 0.045, pe = q * (1 - 0.5), pi = pe + q * L * 0.5 / 1.2; cerca(z.E.MX, 2 * L * L * (pi / 6 + pe / 3), 1e-9, 'asimétrica: flexión en el vuelo mayor, que es el menos cargado');
     const y = cimentar(modelo([[0, 0]], { 1: { ...f, h: 0.3 } })).zapatas[0]; ok(y.h === 0.3 && !y.cumple, 'canto fijado: se respeta aunque no cumpla');
   }
   { // punzonamiento: perímetros interior, de borde y de esquina

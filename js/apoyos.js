@@ -66,12 +66,14 @@ Object.assign(Modelo.prototype, {
 });
 
 /* Nombres para la interfaz */
+/* Direcciones en las que un apoyo deja moverse al nudo: vacío si no desliza */
+function libresApoyo(n) { const t = ejesApoyo(n.ej); return n.ap.some(Boolean) ? [t.x, t.y, t.z].filter((v, i) => !n.ap[i]) : []; }
 function nombreApoyo(n) {
   const k = tipoApoyo(n.ap); if (k === 'otro') return 'Personalizado'; return nombreTipo(k, n.ej);
 }
 function nombreTipo(k, e) {
   if (!e || !k.startsWith('desliz')) return APOYOS[k].nombre;
-  if (k === 'deslizXY') return 'Carro, en todo su plano'; return e.g ? `Carro, según su eje ${k === 'deslizX' ? 'x' : 'y'}` : k === 'deslizX' ? 'Carro, según la pendiente' : 'Carro, en horizontal';
+  if (k === 'deslizXY') return 'Deslizante en todo su plano'; return e.g ? `Deslizante según su eje ${k === 'deslizX' ? 'x' : 'y'}` : k === 'deslizX' ? 'Deslizante según la pendiente' : 'Deslizante en horizontal';
 }
 const CARAS = [['suelo', 'Suelo'], ['ang:180:0', 'Techo'], ['ang:90:0', 'Pared, mirando a +X'], ['ang:90:180', 'Pared, mirando a −X'], ['ang:90:90', 'Pared, mirando a +Y'], ['ang:90:270', 'Pared, mirando a −Y']];
 function claveEje(e) { if (!e) return 'suelo'; if (e.t !== 'ang') return [e.t, ...e.b].join(':'); const k = `ang:${fmtNum(e.i)}:${fmtNum(e.a)}`; return CARAS.some(c => c[0] === k) ? k : 'ang'; }

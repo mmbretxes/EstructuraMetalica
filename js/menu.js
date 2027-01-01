@@ -30,12 +30,15 @@ function menuNudo(id, x, y) {
     { titulo: uno ? `Apoyo del nudo N${id}` : `Apoyo de ${ns.length} nudos` },
     ...Object.entries(APOYOS).map(([k, a]) => ({ t: nombreTipo(k, uno ? ns[0].ej : null), on: t === k, f: () => hacer(() => ns.forEach(n => { n.ap = [...a.gdl]; })) })),
     ...menuEje(ns),
+    ...(l => menuExtremos(l, l.length === 1 ? `Apoyo de B${l[0].z.id} en el hormigón` : `Apoyo de ${l.length} barras en el hormigón`))(finalesEn(M, ns.map(n => n.id)).filter(q => q.hor)),
     ...(ns.some(n => encuentros(M).nudos.has(n.id)) ? [{ sep: 1 }, { titulo: 'Encuentro de barras' }, ...opcionesUnion(ns).map(([k, t]) => ({ t, on: comun(ns, n => n.un || '') === k, f: () => ponerUnion(ns, k) }))] : []),
     ...(ns.some(n => geoNudo(n.id)) ? [{ sep: 1 }, { t: uno ? 'Editar la unión…' : 'Editar las uniones…', f: () => abrirUnion(ns.map(n => n.id)) }, ...(ns.some(n => geoUnion(n.id)) && ns.some(n => geoCel(n.id)) ? [{ t: uno ? 'Editar el nudo de cercha…' : 'Editar los nudos de cercha…', f: () => abrirUnion(ns.map(n => n.id), true) }] : [])] : []),
     ...menuEmpalme(ns),
     ...(ns.some(n => geoArt(n.id)) ? [{ sep: 1 }, { t: uno ? 'Editar sus vigas articuladas al pilar…' : 'Editar las vigas articuladas a pilares…', f: () => abrirViguetas(ns.map(n => n.id), 'art') }] : []),
     ...(ns.some(n => geoVig(n.id)) ? [{ sep: 1 }, { t: uno ? 'Editar la unión de sus viguetas…' : 'Editar las uniones de las viguetas…', f: () => abrirViguetas(ns.map(n => n.id)) }] : []),
     ...(ns.some(n => geoAnc(n.id)) ? [{ t: 'Editar los anclajes de los tirantes…', f: () => abrirAnclajes(ns.map(n => n.id)) }] : []),
+    ...(uno && nudosZapata(M).some(n => n.id === id) ? [{ sep: 1 }, { t: 'Editar su zapata…', f: () => irAZapata(id) }] : []),
+    ...(ns.some(n => geoHor(n.id)) ? [{ t: 'Editar su placa sobre el hormigón…', f: () => abrirHor(ns.map(n => n.id)) }] : []),
     { sep: 1 },
     { t: 'Añadir carga…', f: () => { fc.t = 'nudo'; fc.ver = 'hip'; fc.edit = 0; ponerModo('cargas'); } },
     { t: `Empezar una barra en N${id}`, f: () => { usar('barra'); if (M.nudo(id)) desde = ultimo = id; refrescar(); } },
@@ -50,9 +53,11 @@ function menuBarra(id, x, y) {
   const ext = (t, ri, rj) => ({ t, on: e === `${ri}${rj}`, f: () => extremos(ri, rj) });
   const tir = bs.every(p => esTirante(p.sec));
   abrirMenu([
+    ...(uno && esPantalla(b.sec) ? menuMuro(b) : []),
     ...(tir ? [{ titulo: uno ? `Tirante B${b.id}` : `${bs.length} tirantes` }] : [{ titulo: uno ? `Extremos de la barra B${b.id}${tramos(b)}` : `Extremos de ${bs.length} barras` },
-    ext('Empotrada en los dos', 0, 0), ext('Articulada en los dos', 1, 1),
-    ext(uno ? `Articulada solo en N${b.i}` : 'Articulada solo en el inicio', 1, 0), ext(uno ? `Articulada solo en N${b.j}` : 'Articulada solo en el final', 0, 1),
+    ext('Empotrada en los dos', 0, 0), ext('Rótula en los dos', 1, 1),
+    ext(uno ? `Rótula solo en N${b.i}` : 'Rótula solo en el inicio', 1, 0), ext(uno ? `Rótula solo en N${b.j}` : 'Rótula solo en el final', 0, 1),
+    ext(uno ? `Rótula en N${b.i} y deslizante en N${b.j}` : 'Rótula en el inicio y deslizante en el final', 1, 2), ext(uno ? `Deslizante en N${b.i} y rótula en N${b.j}` : 'Deslizante en el inicio y rótula en el final', 2, 1),
     { sep: 1 }]),
     { t: 'Cambiar su sección…', f: () => { ponerModo('geo'); setTimeout(() => { $('#pSec').scrollIntoView({ block: 'start' }); const c = $('#camposSec [data-s=perfil]') || $('#camposSec [data-s]'); if (c) c.focus({ preventScroll: true }); }, 30); } },
     { t: errNueva() ? 'Asignar la sección de barras nuevas' : `Asignar ${nombreSeccion(seccionNueva())}`, no: !!errNueva(), f: () => { const s = clon(seccionNueva()); hacer(() => M.asignar([...sel.barras], s)); } },
@@ -85,16 +90,16 @@ function menuVacio(x, y) {
     { sep: 1 },
     { t: 'Deshacer', tecla: 'Ctrl+Z', no: !M.pasado.length, f: deshacer }, { t: 'Rehacer', tecla: 'Ctrl+Y', no: !M.futuro.length, f: () => M.rehacer() },
     { t: 'Seleccionar todo', tecla: 'Ctrl+A', no: !M.nudos.length, f: todo }, { t: 'Encuadrar', tecla: 'F', f: () => vis.encuadrar() }, { t: 'Vista por tres nudos…', no: M.nudos.length < 3, f: empezarVista },
-    { t: 'Nave…', f: empezarNave }, { t: 'Cercha…', f: abrirCatalogo }, { t: 'Cruces de San Andrés…', no: M.nudos.length < 4, f: empezarCruz }, { t: 'Copiar plano…', no: !M.nudos.length, f: () => empezarCopia() },
+    { t: 'Nave…', f: empezarNave }, { t: 'Cercha…', f: abrirCatalogo }, { t: 'Muro de hormigón…', f: () => empezarPantalla() }, { t: 'Cruces de San Andrés…', no: M.nudos.length < 4, f: empezarCruz }, { t: 'Copiar plano…', no: !M.nudos.length, f: () => empezarCopia() },
   ], x, y);
 }
 /* Clic derecho en el dibujo: con una barra a medias la suelta; si no, abre el menú */
 function clicDerecho(x, y, cx, cy) {
   if (herr === 'tomar') return salirTomar();
-  if (['reparto', 'copia', 'cercha', 'cruz', 'nave', 'vista'].includes(herr)) return usar('sel');
+  if (['reparto', 'copia', 'cercha', 'pantalla', 'cruz', 'nave', 'vista', 'extremo'].includes(herr)) return usar('sel');
   if (desde) return soltarBarra();
   const n = vis.nudoElegido(x, y), b = !n && vis.barraBajo(x, y, true);
-  if (n) menuNudo(n.id, cx, cy); else if (b) menuBarra(b.id, cx, cy); else menuVacio(cx, cy);
+  const z = !n && !b && zapataBajo(x, y); if (n) menuNudo(n.id, cx, cy); else if (b) menuBarra(b.id, cx, cy); else if (z) menuNudo(z, cx, cy); else menuVacio(cx, cy);
 }
 
 menu.addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (!b) return; const o = accMenu[b.dataset.i]; cerrarMenu(true); o.f(); });

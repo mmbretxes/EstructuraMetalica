@@ -76,7 +76,7 @@ function bloqueCelosia() {
     const r = celDe(ids[0]); H += `<h3>${ids.length === 1 ? `Nudo N${ids[0]}` : `${ids.length} nudos de cercha seleccionados`}</h3>`; if (ids.length === 1 && r) H += `<p>${r.J.lat ? 'Pilar' : 'Cordón'} ${r.J.nom} (${esc(nombreCorto(r.J.cor[0].b.sec))}) con ${barrasTxt(r.J)}${r.K ? `, sobre el pilar ${r.J.cab.nom} (${esc(nombreCorto(r.J.cab.b.sec))})` : ''}: ${estadoUnion(r)}${r.sin ? '' : `, ${pctAcero(r.eta)} %`}</p>${alzadoCelosia(r, 280, 220)}<p class="sv">${esc(textoCel(r))}${r.manda && !r.sin ? ` Manda: ${esc(r.manda.nombre.toLowerCase())}.` : ''}</p>${sugCel(r, ids)}`;
     H += `<button type="button" class="ancho" data-uniedit="cel">${ids.length === 1 ? 'Editar el nudo…' : 'Editar estos nudos a la vez…'}</button>`;
   } else if (C.lista.length && !sel.nudos.size) H += '<p class="sv">Pincha un nudo de la cercha para ver y editar su unión.</p>';
-  if (C.otras.length) { const c = new Map(); C.otras.forEach(o => { if (!c.has(o.por)) c.set(o.por, []); c.get(o.por).push('N' + o.n); }); H += `<details><summary>${C.otras.length} ${C.otras.length === 1 ? 'nudo de cercha' : 'nudos de cercha'} sin comprobar</summary>${[...c].map(([t, l]) => `<p class="sv">${l.join(', ')}: ${esc(t)}.</p>`).join('')}</details>`; } return H;
+  const co = C.otras.filter(o => !o.hor); if (co.length) { const c = new Map(); co.forEach(o => { if (!c.has(o.por)) c.set(o.por, []); c.get(o.por).push('N' + o.n); }); H += `<details><summary>${co.length} ${co.length === 1 ? 'nudo de cercha' : 'nudos de cercha'} sin comprobar</summary>${[...c].map(([t, l]) => `<p class="sv">${l.join(', ')}: ${esc(t)}.</p>`).join('')}</details>`; } return H;
 }
 /* Qué hacer cuando un nudo no cumple, si hay algo directo */
 function sugCel(r, ids) {

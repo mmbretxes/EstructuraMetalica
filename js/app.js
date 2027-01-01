@@ -15,7 +15,7 @@ let herr = 'sel', desde = null, ultimo = null, tab = 'nudos', plegado = false, a
 /* ---------- Sección para barras nuevas ---------- */
 const secs = {
   acero: { mat: 'acero', grado: 'S275', tipo: 'IPE', perfil: 'IPE 200', doble: null },
-  hormigon: { mat: 'hormigon', grado: 'HA-25', tipo: 'rect', b: 300, h: 300 },
+  hormigon: { mat: 'hormigon', grado: 'HA-25', tipo: 'rect', b: 300, h: 300, hor: HOR_DEF() },
   madera: { mat: 'madera', grado: 'GL24h', tipo: 'rect', b: 140, h: 240 },
   aluminio: { mat: 'aluminio', grado: '6063-T6', tipo: 'tubo', h: 80, b: 40, t: 3 },
 };
@@ -50,8 +50,9 @@ function panelSeccion() {
     else h += campo('Alto × ancho', `<select data-s="tubo">${opc(catAlu(s).map(q => `${q.h}×${q.b}`), `${s.h}×${s.b}`)}</select>`) + campo('Grosor (mm)', `<select data-s="esp">${opc(f.t.map(e => [e, fmt(e)]), s.t)}</select>`);
   } else {
     const [u, k] = mat === 'hormigon' ? ['cm', 10] : ['mm', 1];
-    h += campo('Forma', `<select data-s="tipo">${opc([['rect', 'Rectangular'], ['circ', 'Circular']], s.tipo)}</select>`);
-    h += s.tipo === 'rect' ? entrada(`Ancho (${u})`, 'b', s.b / k) + entrada(`Alto (${u})`, 'h', s.h / k) : entrada(`Diámetro (${u})`, 'd', s.d / k);
+    h += campo('Forma', `<select data-s="tipo">${opc([...(s.tipo === 'pant' ? [['pant', 'Muro']] : []), ['rect', 'Rectangular'], ['circ', 'Circular']], s.tipo)}</select>`);
+    h += s.tipo === 'pant' ? entrada(`Espesor (${u})`, 'b', s.b / k) + entrada(`Largo (${u})`, 'h', s.h / k) : s.tipo === 'rect' ? entrada(`Ancho (${u})`, 'b', s.b / k) + entrada(`Alto (${u})`, 'h', s.h / k) : entrada(`Diámetro (${u})`, 'd', s.d / k);
+    if (mat === 'hormigon') h += camposHor(s);
   }
   $('#camposSec').innerHTML = h; resumenSeccion();
 }
@@ -61,11 +62,11 @@ function resumenSeccion() {
   $('#vistaSec').innerHTML = errSec ? `<p class="err" role="alert">${esc(errSec)}</p>` : dibujoSeccion(s);
   botonAsignar();
 }
-function botonAsignar() { const n = piezasSel().length, b = $('#asignar'); b.hidden = !n || !!edSec; b.disabled = !!errSec; b.textContent = n === 1 ? 'Asignar a la barra seleccionada' : `Asignar a ${n} barras seleccionadas`; }
+function botonAsignar() { const n = piezasSel().length, b = $('#asignar'); b.hidden = !n || !!edSec; b.disabled = !!errSec; b.textContent = n === 1 ? 'Asignar a la barra seleccionada' : `Asignar a ${n} barras seleccionadas`; botonSoloHor(); }
 /* Con barras de un mismo perfil seleccionadas, el panel muestra ese perfil y lo que se cambia va directo a ellas. Mientras,
    edSec guarda la sección para barras nuevas, que vuelve al panel al quitar la selección */
 let edSec = null, pintandoSec = false;
-function repintarSeccion() { const a = document.activeElement, k = a && a.closest && a.closest('#camposSec') && a.dataset.s; pintandoSec = true; panelSeccion(); pintandoSec = false; const n = k && $(`#camposSec [data-s="${k}"]`); if (n) { n.focus(); if (n.select) n.select(); } }
+function repintarSeccion() { const a = document.activeElement, k = a && a.closest && a.closest('#camposSec') && (a.dataset.s ? `[data-s="${a.dataset.s}"]` : a.dataset.h && `[data-h="${a.dataset.h}"]`); pintandoSec = true; panelSeccion(); pintandoSec = false; const n = k && $('#camposSec ' + k); if (n) { n.focus(); if (n.select) n.select(); } }
 function finEdicion() { if (!edSec) return; const e = edSec; edSec = null; Object.assign(secs, e.secs); ({ mat, errSec, aluLibre, tirLibre } = e); repintarSeccion(); }
 function sincSeccion() {
   const bs = modo === 'geo' ? piezasSel() : [], ids = bs.map(b => b.id).join(), k = bs.length ? comun(bs, b => JSON.stringify(b.sec)) : null;
@@ -77,7 +78,7 @@ function sincSeccion() {
   $('#notaSec').textContent = edSec ? 'Lo que cambies aquí se aplica a la selección.' : bs.length > 1 ? 'Las barras seleccionadas tienen secciones distintas: elige una y pulsa Asignar.' : ''; $('#notaSec').hidden = !$('#notaSec').textContent;
   $('#tomar').textContent = edSec ? 'Copiar la de otra barra del dibujo' : 'Tomar de una barra del dibujo';
 }
-function aplicarSeccion() { if (!edSec || pintandoSec || errSec) return; const k = JSON.stringify(secs[mat]); if (k === edSec.k) return; edSec.k = k; hacer(() => M.asignar([...sel.barras], JSON.parse(k))); refrescar(); }
+function aplicarSeccion() { if (!edSec || pintandoSec || errSec) return; const k = JSON.stringify(secs[mat]); if (k === edSec.k) return; edSec.k = k; hacer(() => { const s = JSON.parse(k); if (s.tipo === 'pant') for (const p of piezasSel()) if (esPantalla(p.sec) && p.sec.h !== s.h) largoMuro(M, p.bs[0].id, 0, s.h / 1000); /* con su zapata */ M.asignar([...sel.barras], s); }); refrescar(); }
 const seccionNueva = () => edSec ? edSec.secs[edSec.mat] : secs[mat], errNueva = () => edSec ? edSec.errSec : errSec;
 function dibujoSeccion(s) {
   const g = geometriaSeccion(s, 6), p = propiedades(s), W = 280, H = 165, k = Math.min(170 / p.b, 112 / p.h), ox = W / 2 - (p.y0 + p.y1) / 2 * k, oy = H / 2 - 6 + (p.z0 + p.z1) / 2 * k;
@@ -89,13 +90,13 @@ function dibujoSeccion(s) {
     <g font-size="12" fill="#b3261e" stroke="#eef2f5" stroke-width="3" paint-order="stroke"><text x="${ox + 29}" y="${oy + 4}">y</text><text x="${ox - 3}" y="${oy - 30}">z</text></g>
     <g font-size="12" fill="#17232e"><text x="${W / 2}" y="${oy - p.z0 * k + 17}" text-anchor="middle">${fmt(p.b, 1)} mm</text><text x="${ox + p.y0 * k - 7}" y="${H / 2 - 2}" text-anchor="end">${fmt(p.h, 1)} mm</text></g></svg>
     <dl><dt>Área</dt><dd>${fix(A, A < 100 ? 2 : 1)} cm²</dd><dt>I<sub>y</sub></dt><dd>${I(p.Iy)} cm⁴</dd><dt>I<sub>z</sub></dt><dd>${I(p.Iz)} cm⁴</dd>${p.Iyz ? `<dt>I<sub>máx</sub> / I<sub>mín</sub></dt><dd>${I(p.Imax)} / ${I(p.Imin)} cm⁴</dd>` : ''}<dt>Peso</dt><dd>${fix(p.peso)} kg/m</dd><dt>Módulo E</dt><dd>${p.E.toLocaleString('es-ES')} N/mm²</dd></dl>
-    ${esTirante(s) ? '<p class="sv">Trabaja solo a tracción. Siempre articulado en los dos extremos.</p>' : ''}${s.doble ? '<p class="sv">Inercias del conjunto, suponiendo los dos perfiles unidos de forma continua.</p>' : ''}`;
+    ${esTirante(s) ? '<p class="sv">Trabaja solo a tracción. Siempre articulado en los dos extremos.</p>' : ''}${s.doble ? '<p class="sv">Inercias del conjunto, suponiendo los dos perfiles unidos de forma continua.</p>' : ''}${s.mat === 'hormigon' ? notaHor(s) : ''}`;
 }
 $('#mats').addEventListener('click', e => { const b = e.target.closest('[data-mat]'); if (b) { mat = b.dataset.mat; errSec = ''; panelSeccion(); $(`[data-mat=${mat}]`).focus(); aplicarSeccion(); } });
 $('#camposSec').addEventListener('input', e => {
-  const k = e.target.dataset.s, v = e.target.value, s = secs[mat]; if (!k) return; errSec = '';
+  const k = e.target.dataset.s, v = e.target.value, s = secs[mat]; if (e.target.dataset.h) return cambioHor(e.target); if (!k) return; errSec = '';
   if (e.target.tagName === 'INPUT') {
-    $$('#camposSec input').forEach(i => {
+    $$('#camposSec input[data-s]').forEach(i => {
       const x = num(i.value), q = i.dataset.s, bien = q === 'sep' ? x >= 0 : x > 0; i.classList.toggle('mal', !bien);
       if (!bien) errSec = q === 'sep' ? 'La separación debe ser un número igual o mayor que cero.' : 'Escribe dimensiones mayores que cero.';
       else if (q === 'sep') s.doble.sep = x; else s[q] = Math.round(x * (mat === 'hormigon' ? 10 : 1) * 1000) / 1000;
@@ -107,7 +108,7 @@ $('#camposSec').addEventListener('input', e => {
   else if (esTirante(s) && 'dht'.includes(k)) s[k] = Number(v);
   else if (k === 'tipo' && mat === 'acero' && (v === 'RED' || v === 'PLE')) secs.acero = v === 'RED' ? { mat, grado: s.grado, tipo: v, d: 16 } : { mat, grado: s.grado, tipo: v, h: 60, t: 6 };
   else if (k === 'tipo' && mat === 'acero') { const s = secs.acero = { mat, grado: secs.acero.grado, tipo: v, perfil: '', doble: null }; s.perfil = { IPE: 'IPE 200', HEB: 'HEB 200', UPE: 'UPE 160', L: 'L 60×6', T: 'T 60×7' }[v] || (l => l[Math.floor(l.length / 3)])(Object.keys(PERFILES[v])); }
-  else if (k === 'tipo') { const d = s.h || s.d; secs[mat] = v === 'circ' ? { mat, grado: s.grado, tipo: 'circ', d } : { mat, grado: s.grado, tipo: 'rect', b: d, h: d }; }
+  else if (k === 'tipo') { const d = s.tipo === 'pant' ? s.b : s.h || s.d, hor = s.hor ? { hor: s.hor } : {}; secs[mat] = v === 'circ' ? { mat, grado: s.grado, tipo: 'circ', d, ...hor } : { mat, grado: s.grado, tipo: 'rect', b: d, h: d, ...hor }; }
   else if (k === 'disp') s.doble = v ? { disp: v, sep: s.doble ? s.doble.sep : s.tipo === 'L' ? 10 : 0 } : null;
   else if (k === 'forma') { aluLibre = v === 'libre'; if (!aluLibre) { const f = TUBOS_ALU[v].find(q => q.h === 60); Object.assign(s, { h: f.h, b: f.b, t: f.t[0] }); } }
   else if (k === 'tubo') { const f = catAlu(s).find(q => `${q.h}×${q.b}` === v); Object.assign(s, { h: f.h, b: f.b, t: f.t.includes(s.t) ? s.t : f.t[0] }); }
@@ -122,7 +123,7 @@ function pista(t, err) { const p = $('#pista'); p.textContent = t; p.classList.t
 function ayuda() {
   const nav = 'Clic derecho: opciones. Arrastrar con el derecho: girar; con el central: desplazar. Rueda: zoom.';
   pista({ sel: `Clic para seleccionar, Ctrl para sumar, arrastra para abrir una ventana. ${nav}`, nudo: `Clic en el plano de trabajo para crear un nudo, o sobre una barra para partirla. ${nav}`,
-    barra: desde ? 'Elige el nudo final. Clic derecho o Esc para soltar la barra.' : `Clic en el nudo inicial. ${nav}`, tomar: 'Pincha la barra cuya sección quieras usar. Clic derecho o Esc para cancelar.', reparto: 'Pincha en la barra principal para marcar el inicio del reparto. Clic derecho o Esc para cancelar.', copia: herr === 'copia' ? ayudaCopia() : '', cercha: herr === 'cercha' ? ayudaCercha() : '', nave: 'Define la nave en el panel y pulsa Crear nave. Puedes girar la vista mientras tanto. Clic derecho o Esc para cancelar.', vista: herr === 'vista' ? ayudaVista() : '', cruz: 'Pincha dos barras opuestas del recuadro, o sus cuatro esquinas. Clic derecho o Esc para terminar.' }[herr]);
+    barra: desde ? 'Elige el nudo final. Clic derecho o Esc para soltar la barra.' : `Clic en el nudo inicial. ${nav}`, tomar: 'Pincha la barra cuya sección quieras usar. Clic derecho o Esc para cancelar.', reparto: 'Pincha en la barra principal para marcar el inicio del reparto. Clic derecho o Esc para cancelar.', copia: herr === 'copia' ? ayudaCopia() : '', cercha: herr === 'cercha' ? ayudaCercha() : '', pantalla: herr === 'pantalla' ? ayudaPantalla() : '', nave: 'Define la nave en el panel y pulsa Crear nave. Puedes girar la vista mientras tanto. Clic derecho o Esc para cancelar.', vista: herr === 'vista' ? ayudaVista() : '', extremo: herr === 'extremo' ? ayudaExtremo() : '', cruz: 'Pincha dos barras opuestas del recuadro, o sus cuatro esquinas. Clic derecho o Esc para terminar.' }[herr]);
 }
 function hacer(fn) { try { return M.cambiar(fn); } catch (e) { pista(e.message, true); } }
 /* Nudo inicial recién creado de una barra sin terminar: {id, ultimo, txt: la obra con él, ant: la obra sin él, fin}.
@@ -148,7 +149,8 @@ function cambiado() {
   if (desde && !M.nudo(desde)) desde = null; if (ultimo && !M.nudo(ultimo)) ultimo = null; if (vis.trio) vis.trio = vis.trio.filter(i => M.nudo(i));
   if (typeof cal !== 'undefined' && cal.R) { const v = cal.clave !== claveEstructura(); if (v !== cal.viejo) cal.cache.clear(); cal.viejo = v; }
   if (typeof cim !== 'undefined' && cim.res) cim.vale = cim.clave === claveCimentacion();
-  avisos = [...M.comprobar(), ...M.comprobarCargas()]; $('#nombre').value = M.nombre; if (M.aviso) { pista(M.aviso, true); M.aviso = ''; }
+  const antes = new Set(avisos.map(a => a.k)); avisos = [...M.comprobar(), ...M.comprobarCargas()]; $('#nombre').value = M.nombre; if (M.aviso) { pista(M.aviso, true); M.aviso = ''; }
+  const choque = avisos.find(a => a.k && !antes.has(a.k)); if (choque) { pista(`${choque.texto} Tienes cómo arreglarlo en «Comprobaciones», abajo.`, true); tab = 'comp'; plegado = false; } // un pilar que acaba de quedar metido en un muro
   if (provisional) {
     if (!M.nudo(provisional.id)) provisional = null;
     else if (provisional.fin) { if (M.pasado[M.pasado.length - 1] === provisional.txt) M.pasado.pop(); provisional = null; } // nudo y barra se deshacen juntos
@@ -190,7 +192,6 @@ function panelEje(ns) {
     (ang && e ? (e.t === 'ang' ? en('Inclinación (°)', 'eI', e.i) + en('Rumbo (°)', 'eA', e.a) + '<p class="sv">Inclinación: 0 suelo, 90 pared, 180 techo. Rumbo: hacia dónde mira, 0 = X, 90 = Y.</p>' : '') + en('Giro en su plano (°)', 'eG', e.g) + (e.t === 'ang' ? '' : `<label class="op"><input type="checkbox" data-k="eV"${e.v ? ' checked' : ''}>Apoyar por el lado contrario</label>`) : '');
 }
 const ponerEje = k => { const [ns] = marcados(); hacer(() => ns.forEach(n => { n.ej = ejeDeClave(M, n, k); })); };
-const art = v => (v === null ? '<option value="">Varios</option>' : '') + opc([[0, 'Empotrado'], [1, 'Articulado']], v === null ? '' : v);
 /* Encuentro de barras en los nudos seleccionados */
 const opcionesUnion = ns => [['', `General: ${PASOS[M.nud.paso].toLowerCase()}`], ...Object.entries(PASOS), ...(ns.length === 1 ? lineasNudo(M, ns[0].id).map(([k, l]) => [k, `Pasa ${[...new Set(l.map(b => M.nombreBarra(b.id)))].join('–')} (${nombreSeccion(l[0].sec)})`]) : []), ['ejes', 'Sin recortar']];
 function ponerUnion(ns, v) { hacer(() => ns.forEach(n => { if (v) n.un = v; else delete n.un; })); }
@@ -203,26 +204,28 @@ function panelSeleccion() {
   if (herr === 'reparto') return panelReparto();
   if (herr === 'copia') return panelCopia();
   if (herr === 'cercha') return panelCercha();
+  if (herr === 'pantalla') return panelPantalla();
   if (herr === 'nave') return panelNave();
   if (herr === 'cruz') return panelCruz();
   const [ns] = marcados(), bs = piezasSel(), p = $('#pSel');
   if (!ns.length && !bs.length) {
     const t = {}; M.barras.forEach(b => { t[b.sec.mat] = (t[b.sec.mat] || 0) + M.largo(b) * propiedades(b.sec).peso; });
-    p.innerHTML = `<h2>Estructura</h2><dl><dt>Nudos</dt><dd>${M.nudos.length}</dd><dt>Barras</dt><dd>${M.piezas().length}</dd>${Object.entries(t).map(([m, v]) => `<dt>Peso de ${MATERIALES[m].nombre.toLowerCase()}</dt><dd>${Math.round(v).toLocaleString('es-ES')} kg</dd>`).join('')}</dl>${M.barras.length ? `<h2>Encuentros en los nudos</h2>${campo('Criterio general', `<select data-k="nudPaso">${opc(Object.entries(PASOS), M.nud.paso)}</select>`)}${campo('Enrase de vigas', `<select data-k="nudEnr">${opc(Object.entries(ENRASES), M.nud.enr)}</select>`)}${campo('Luces de cálculo', `<select data-k="nudCalc">${opc([[1, 'Entre caras (nudo rígido)'], [0, 'Entre ejes']], M.nud.calc)}</select>`)}${M.nud.calc ? '' : '<p class="sv">Las vigas articuladas a un pilar se articulan en su cara también así, para que el pilar reciba ese momento.</p>'}<p class="sv">Las barras que no pasan se cortan en la cara de la que pasa. Sin pilar, pasa la barra continua o la de mayor canto. Se puede cambiar nudo a nudo.</p><p class="sv">Enrase: qué parte de la viga va a la cota del nudo. Con la cara superior, todas quedan a ras aunque tengan distinto canto. No afecta a pilares ni cerchas y se puede cambiar barra a barra.</p>` : ''}`; return;
+    p.innerHTML = `<h2>Estructura</h2><dl><dt>Nudos</dt><dd>${nudosVer().length}</dd><dt>Barras</dt><dd>${M.piezas().length}</dd>${Object.entries(t).map(([m, v]) => `<dt>Peso de ${MATERIALES[m].nombre.toLowerCase()}</dt><dd>${Math.round(v).toLocaleString('es-ES')} kg</dd>`).join('')}</dl>${listaHor()}${M.barras.length ? `<h2>Encuentros en los nudos</h2>${campo('Criterio general', `<select data-k="nudPaso">${opc(Object.entries(PASOS), M.nud.paso)}</select>`)}${campo('Enrase de vigas', `<select data-k="nudEnr">${opc(Object.entries(ENRASES), M.nud.enr)}</select>`)}${campo('Luces de cálculo', `<select data-k="nudCalc">${opc([[1, 'Entre caras (nudo rígido)'], [0, 'Entre ejes']], M.nud.calc)}</select>`)}${M.nud.calc ? '' : '<p class="sv">Las vigas articuladas a un pilar se articulan en su cara también así, para que el pilar reciba ese momento.</p>'}<p class="sv">Las barras que no pasan se cortan en la cara de la que pasa. Sin pilar, pasa la barra continua o la de mayor canto. Se puede cambiar nudo a nudo.</p><p class="sv">Enrase: qué parte de la viga va a la cota del nudo. Con la cara superior, todas quedan a ras aunque tengan distinto canto. No afecta a pilares ni cerchas y se puede cambiar barra a barra.</p>` : ''}`; return;
   }
-  let h = '';
+  let h = ''; gruposExt = new Map();
   if (ns.length) {
     const ap = comun(ns, n => n.ap.join('')), t = ap === null ? '' : tipoApoyo(ns[0].ap);
     h += `<h2>${ns.length === 1 ? 'Nudo N' + ns[0].id : ns.length + ' nudos seleccionados'}</h2>` +
       campo('Apoyo', `<select data-k="apoyo">${t === '' ? '<option value="">Varios</option>' : ''}${opc(Object.keys(APOYOS).map(k => [k, nombreTipo(k, ns[0].ej)]), t)}${t === 'otro' ? '<option selected value="otro">Personalizado</option>' : ''}</select>`) +
-      `${panelEje(ns)}<div class="sv">Movimientos impedidos${ns.some(n => n.ej) ? ' en los ejes del apoyo' : ''} (U desplazamiento, G giro)</div><div class="gdl">${['Ux', 'Uy', 'Uz', 'Gx', 'Gy', 'Gz'].map((g, i) => `<label><input type="checkbox" data-k="gdl${i}" data-gdl="${i}"${ns.every(n => n.ap[i]) ? ' checked' : ''}>${g}</label>`).join('')}</div>${panelUnion(ns)}`;
+      `${panelEje(ns)}<div class="sv">Movimientos impedidos${ns.some(n => n.ej) ? ' en los ejes del apoyo' : ''} (U desplazamiento, G giro)</div><div class="gdl">${['Ux', 'Uy', 'Uz', 'Gx', 'Gy', 'Gz'].map((g, i) => `<label><input type="checkbox" data-k="gdl${i}" data-gdl="${i}"${ns.every(n => n.ap[i]) ? ' checked' : ''}>${g}</label>`).join('')}</div>${ns.length === 1 ? textoNace(ns[0].id) : ''}${panelExtremosNudo(ns)}${panelUnion(ns)}`;
   }
   if (bs.length) {
     const igual = comun(bs, b => JSON.stringify(b.sec)) !== null, g = comun(bs, b => b.giro), L = bs.reduce((a, b) => a + M.largo(b), 0), P = bs.reduce((a, b) => a + M.largo(b) * propiedades(b.sec).peso, 0);
-    h += `<h2>${bs.length === 1 ? `Barra B${bs[0].id} (N${bs[0].i} a N${bs[0].j})` : bs.length + ' barras seleccionadas'}</h2><p>${igual ? `${esc(nombreSeccion(bs[0].sec))}, ${esc(bs[0].sec.grado)}` : 'Secciones distintas'}${bs.length === 1 ? tramos(bs[0]) : ''}</p>
-      <dl><dt>${bs.length === 1 ? 'Longitud' : 'Longitud total'}</dt><dd>${fix(L)} m</dd>${bs.length === 1 && Math.abs(largoReal(M, bs[0]) - L) > 5e-4 ? `<dt>Real, con sus cortes</dt><dd>${fix(largoReal(M, bs[0]), 3)} m</dd>` : ''}<dt>Peso</dt><dd>${fix(P, 1)} kg</dd></dl>` +
+    const mu = bs.length === 1 && esPantalla(bs[0].sec); h += `<h2>${mu ? `Muro B${bs[0].id}` : bs.length === 1 ? `Barra B${bs[0].id} (N${bs[0].i} a N${bs[0].j})` : bs.length + ' barras seleccionadas'}</h2><p>${igual ? `${esc(nombreSeccion(bs[0].sec))}, ${esc(nombreGrado(bs[0].sec))}` : 'Secciones distintas'}${bs.length === 1 ? tramos(bs[0]) : ''}</p>
+      <dl><dt>${mu ? 'Alto' : bs.length === 1 ? 'Longitud' : 'Longitud total'}</dt><dd>${fix(L)} m</dd>${bs.length === 1 && Math.abs(largoReal(M, bs[0]) - L) > 5e-4 ? `<dt>Real, con sus cortes</dt><dd>${fix(largoReal(M, bs[0]), 3)} m</dd>` : ''}<dt>Peso</dt><dd>${fix(P, 1)} kg</dd></dl>` +
       campo('Giro sección (°)', `<input data-k="giro" inputmode="decimal" value="${g === null ? '' : fmt(g)}"${g === null ? ' placeholder="Varios"' : ''}>`) +
-      (bs.every(b => esTirante(b.sec)) ? `<p class="sv">${bs.length === 1 ? 'Tirante: trabaja' : 'Tirantes: trabajan'} solo a tracción, con los extremos articulados.</p>` : campo('Extremo inicial', `<select data-k="ri">${art(comun(bs, b => b.ri))}</select>`) + campo('Extremo final', `<select data-k="rj">${art(comun(bs, b => b.rj))}</select>`));
+      (bs.length === 1 && esPantalla(bs[0].sec) ? panelPantallaSel(bs[0]) : '') +
+      (bs.every(b => esTirante(b.sec)) ? `<p class="sv">${bs.length === 1 ? 'Tirante: trabaja' : 'Tirantes: trabajan'} solo a tracción, con los extremos articulados.</p>` : panelExtremosBarra(bs));
     if (bs.every(b => !esTirante(b.sec) && Math.abs(M.pos(b.j)[2] - M.pos(b.i)[2]) < 0.8 * M.largo(b))) { const x = comun(bs, b => b.enr || ''), ce = bs.every(b => encuentros(M).cercha.has(b.pz)); h += campo('Enrase', `<select data-k="enr">${x === null ? '<option value="*" selected>Varios</option>' : ''}${opc([['', ce ? 'Eje (cercha)' : `General: ${ENRASES[M.nud.enr].toLowerCase()}`], ...Object.entries(ENRASES)], x)}</select>`); }
     h += `<div class="acc"><button data-a="dividir">Dividir…</button>${bs.length > 1 ? '<button data-a="unirB" title="Une las alineadas y contiguas en una sola barra">Unir alineadas</button>' : ''}${bs.some(b => b.bs.length > 1) ? '<button data-a="separar">Separar en tramos</button>' : ''}${bs.length > 2 ? '<button data-a="reparto">Reparto de barras…</button>' : ''}${igual ? '<button data-a="tomar">Usar su sección en barras nuevas</button>' : ''}</div><div id="dividir" hidden>${campo('Partes iguales', '<input data-k="partes" inputmode="numeric" value="2">')}<button data-a="dividirYa">Dividir</button></div>`;
   }
@@ -241,7 +244,6 @@ $('#pSel').addEventListener('change', e => {
   else if (k === 'apoyo' && APOYOS[v]) hacer(() => ns.forEach(n => { n.ap = [...APOYOS[v].gdl]; }));
   else if (i.dataset.gdl) hacer(() => ns.forEach(n => { n.ap[+i.dataset.gdl] = i.checked ? 1 : 0; }));
   else if (k === 'giro') { const x = num(v); if (Number.isNaN(x)) { i.classList.add('mal'); pista('El giro debe ser un número, en grados.', true); } else hacer(() => bs.forEach(b => { b.giro = x; })); }
-  else if ((k === 'ri' || k === 'rj') && v !== '') extremos(k === 'ri' ? +v : null, k === 'rj' ? +v : null);
 });
 $('#pSel').addEventListener('click', e => {
   const a = e.target.dataset.a, [ns, bs] = marcados(); if (!a) return;
@@ -264,7 +266,8 @@ let antesTomar = null;
 function empezarTomar() { if (herr === 'tomar') return salirTomar(); antesTomar = [herr, desde, vis.trio]; usar('tomar', true); }
 function salirTomar() { const [h, d, t] = antesTomar; vis.resalte = null; usar(h, true); desde = d && M.nudo(d) ? d : null; if (h === 'vista' && t) vis.trio = t.filter(i => M.nudo(i)); }
 $('#tomar').onclick = empezarTomar;
-function todo() { sel.nudos = new Set(M.nudos.map(n => n.id).filter(i => vis.veNudo(i))); sel.barras = new Set(M.barras.map(b => b.id).filter(i => vis.veBarra(i))); refrescar(); }
+const nudosVer = () => M.nudos.filter(n => !n.au); // sin los que pone el programa en el eje de los muros
+function todo() { sel.nudos = new Set(nudosVer().map(n => n.id).filter(i => vis.veNudo(i))); sel.barras = new Set(M.barras.map(b => b.id).filter(i => vis.veBarra(i))); refrescar(); }
 /* Con el dibujo limitado a un plano no se borra lo seleccionado que no se ve, y se avisa de las barras ocultas que desaparecen con su nudo */
 function borrarSel() {
   if (!sel.nudos.size && !sel.barras.size) return;
@@ -280,19 +283,19 @@ function borrarSel() {
 function textoEje(n) { const k = claveEje(n.ej), c = CARAS.find(q => q[0] === k); if (c) return c[1]; if (k === 'ang') return `Inclinado ${fmt(n.ej.i, 2)}°, rumbo ${fmt(n.ej.a, 2)}°`; const o = opcionesEje(M, n.id).find(q => q[0] === k); return o ? o[1] : 'Bisectriz de sus barras'; }
 function tablas() {
   const t = (k, s) => { const b = $(`[data-tab=${k}]`); b.textContent = s; b.setAttribute('aria-selected', k === tab && !plegado); };
-  t('nudos', `Nudos (${M.nudos.length})`); t('barras', `Barras (${M.piezas().length})`); t('comp', `Comprobaciones (${avisos.length})`); t('cargas', `Cargas (${M.cargas.length})`); t('comb', 'Combinaciones'); t('res', 'Esfuerzos'); t('reac', 'Reacciones'); t('diag', 'Diagramas'); t('ace', 'Perfiles'); t('uni', 'Uniones'); t('cim', 'Cimentación'); t('pla', 'Placas');
+  t('nudos', `Nudos (${nudosVer().length})`); t('barras', `Barras (${M.piezas().length})`); t('comp', `Comprobaciones (${avisos.length})`); $('[data-tab=comp]').classList.toggle('mal', avisos.some(a => a.nivel === 'error')); t('cargas', `Cargas (${M.cargas.length})`); t('comb', 'Combinaciones'); t('res', 'Esfuerzos'); t('reac', 'Reacciones'); t('diag', 'Diagramas'); t('ace', 'Perfiles'); t('uni', 'Uniones'); t('cim', 'Cimentación'); t('pla', 'Placas');
   $('#plegar').textContent = plegado ? 'Mostrar tablas' : 'Ocultar tablas'; const z = $('#tabla'); z.hidden = plegado; if (plegado) return;
   const y = z.scrollTop;
-  if (tab === 'nudos') z.innerHTML = M.nudos.length ? `<table><thead><tr><th>Nudo</th><th class="n">X (m)</th><th class="n">Y (m)</th><th class="n">Z (m)</th><th>Apoyo</th><th>Plano del apoyo</th></tr></thead><tbody>${M.nudos.map(n => `<tr data-n="${n.id}"${sel.nudos.has(n.id) ? ' class="sel"' : ''}><td>N${n.id}</td>${['x', 'y', 'z'].map(c => `<td class="n"><input data-k="n${n.id}${c}" data-c="${c}" inputmode="decimal" aria-label="${c.toUpperCase()} de N${n.id}" value="${fmt(n[c], 4)}"></td>`).join('')}<td>${n.ap.some(Boolean) ? nombreApoyo(n) : ''}</td><td>${n.ap.some(Boolean) ? esc(textoEje(n)) : ''}</td></tr>`).join('')}</tbody></table>` : '<p class="vacio">Todavía no hay nudos. Elige Nudo o Barra y haz clic en la rejilla, o escribe las coordenadas aquí encima.</p>';
-  else if (tab === 'barras') z.innerHTML = M.barras.length ? `<table><thead><tr><th>Barra</th><th>Inicio</th><th>Final</th><th>Material</th><th>Sección</th><th class="n">Longitud (m)</th><th class="n">Tramos</th><th class="n">Peso (kg)</th><th class="n">Giro (°)</th><th>Articulada en</th></tr></thead><tbody>${M.piezas().map(b => { const L = M.largo(b); return `<tr data-b="${b.id}"${sel.barras.has(b.id) ? ' class="sel"' : ''}><td>B${b.id}</td><td>N${b.i}</td><td>N${b.j}</td><td>${MATERIALES[b.sec.mat].nombre} ${esc(b.sec.grado)}</td><td>${esc(nombreSeccion(b.sec))}</td><td class="n">${fix(L, 3)}</td><td class="n">${b.bs.length}</td><td class="n">${fix(L * propiedades(b.sec).peso, 1)}</td><td class="n"><input data-k="b${b.id}g" data-c="giro" inputmode="decimal" aria-label="Giro de B${b.id}" value="${fmt(b.giro)}"></td><td>${esTirante(b.sec) ? 'Tirante, solo tracción' : [b.ri && 'N' + b.i, b.rj && 'N' + b.j].filter(Boolean).join(', ')}</td></tr>`; }).join('')}</tbody></table>` : '<p class="vacio">Todavía no hay barras.</p>';
+  if (tab === 'nudos') z.innerHTML = M.nudos.length ? `<table><thead><tr><th>Nudo</th><th class="n">X (m)</th><th class="n">Y (m)</th><th class="n">Z (m)</th><th>Apoyo</th><th>Plano del apoyo</th></tr></thead><tbody>${nudosVer().map(n => `<tr data-n="${n.id}"${sel.nudos.has(n.id) ? ' class="sel"' : ''}><td>N${n.id}</td>${['x', 'y', 'z'].map(c => `<td class="n"><input data-k="n${n.id}${c}" data-c="${c}" inputmode="decimal" aria-label="${c.toUpperCase()} de N${n.id}" value="${fmt(n[c], 4)}"></td>`).join('')}<td>${n.ap.some(Boolean) ? nombreApoyo(n) : ''}</td><td>${n.ap.some(Boolean) ? esc(textoEje(n)) : ''}</td></tr>`).join('')}</tbody></table>` : '<p class="vacio">Todavía no hay nudos. Elige Nudo o Barra y haz clic en la rejilla, o escribe las coordenadas aquí encima.</p>';
+  else if (tab === 'barras') z.innerHTML = M.barras.length ? `<table><thead><tr><th>Barra</th><th>Inicio</th><th>Final</th><th>Material</th><th>Sección</th><th class="n">Longitud (m)</th><th class="n">Tramos</th><th class="n">Peso (kg)</th><th class="n">Giro (°)</th><th>Extremos sin empotrar</th></tr></thead><tbody>${M.piezas().map(b => { const L = M.largo(b); return `<tr data-b="${b.id}"${sel.barras.has(b.id) ? ' class="sel"' : ''}><td>B${b.id}</td><td>N${b.i}</td><td>N${b.j}</td><td>${MATERIALES[b.sec.mat].nombre} ${esc(nombreGrado(b.sec))}</td><td>${esc(nombreSeccion(b.sec))}</td><td class="n">${fix(L, 3)}</td><td class="n">${b.bs.length}</td><td class="n">${fix(L * propiedades(b.sec).peso, 1)}</td><td class="n"><input data-k="b${b.id}g" data-c="giro" inputmode="decimal" aria-label="Giro de B${b.id}" value="${fmt(b.giro)}"></td><td>${esTirante(b.sec) ? 'Tirante, solo tracción' : [0, 1].map(l => (t => t && `N${l ? b.j : b.i} ${EXTREMOS[t].toLowerCase()}`)(tipoExtremo(l ? b.rj : b.ri))).filter(Boolean).join(', ')}</td></tr>`; }).join('')}</tbody></table>` : '<p class="vacio">Todavía no hay barras.</p>';
   else if (tab === 'cargas') z.innerHTML = tablaCargas(); else if (tab === 'comb') z.innerHTML = tablaComb(); else if (tab === 'res') z.innerHTML = tablaEsfuerzos(); else if (tab === 'reac') z.innerHTML = tablaReacciones(); else if (tab === 'diag') z.innerHTML = tablaDiagramas(); else if (tab === 'ace') z.innerHTML = tablaAcero(); else if (tab === 'uni') z.innerHTML = tablaUniones(); else if (tab === 'cim') z.innerHTML = tablaCimentacion(); else if (tab === 'pla') z.innerHTML = tablaPlacas();
-  else z.innerHTML = avisos.length ? avisos.map((a, i) => `<div class="av ${a.nivel}"><b>${a.nivel === 'error' ? 'Error' : 'Aviso'}</b><span>${esc(a.texto)}</span>${a.nudos.length || a.barras.length ? `<button data-ver="${i}">Seleccionar</button>` : ''}${a.arreglo ? `<button data-arr="${i}">${esc(a.boton)}</button>` : ''}</div>`).join('') : `<p class="vacio">${M.nudos.length ? 'Geometría correcta: sin nudos duplicados, cruces sin nudo ni partes sin apoyo.' : 'Nada que comprobar todavía.'}</p>`;
+  else z.innerHTML = avisos.length ? avisos.map((a, i) => `<div class="av ${a.nivel}"><b>${a.nivel === 'error' ? 'Error' : 'Aviso'}</b><span>${esc(a.texto)}</span>${a.nudos.length || a.barras.length ? `<button data-ver="${i}">Seleccionar</button>` : ''}${a.arreglo ? `<button data-arr="${i}">${esc(a.boton)}</button>` : ''}${(a.otros || []).map((o, k) => `<button data-arr="${i}" data-otro="${k}">${esc(o[0])}</button>`).join('')}</div>`).join('') : `<p class="vacio">${M.nudos.length ? 'Geometría correcta: sin nudos duplicados, cruces sin nudo ni partes sin apoyo.' : 'Nada que comprobar todavía.'}</p>`;
   z.scrollTop = y;
 }
 $('#pest').addEventListener('click', e => { const t = e.target.dataset.tab; if (t) { tab = t; plegado = false; $('#tabla').scrollTop = 0; } else if (e.target.id === 'plegar') plegado = !plegado; else return; tablas(); });
 $('#tabla').addEventListener('click', e => {
   const d = e.target.dataset;
-  if (d.arr) return hacer(avisos[d.arr].arreglo);
+  if (d.arr) return hacer(d.otro ? avisos[d.arr].otros[d.otro][1] : avisos[d.arr].arreglo);
   if (d.ver) { sel.nudos = new Set(avisos[d.ver].nudos); sel.barras = new Set(avisos[d.ver].barras); return refrescar(); }
   const tr = e.target.closest('tbody tr'); if (!tr || e.target.tagName === 'INPUT' || !(tr.dataset.n || tr.dataset.b)) return;
   elegir(tr.dataset.n ? 'nudos' : 'barras', +(tr.dataset.n || tr.dataset.b), e.ctrlKey || e.shiftKey);
@@ -332,10 +335,10 @@ const nudoConectado = p => M.conectar(p);
 /* ---------- Ratón ---------- */
 const capa = $('#capa'); let arr = null;
 const xy = e => { const r = capa.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
-/* Punto señalado, por prioridad: nudo, barra (ajustada al paso o al centro), plano de trabajo */
+/* Punto señalado, por prioridad: nudo, barra (ajustada al paso o al centro), pantalla (en su plano medio), plano de trabajo */
 function puntoBajo(x, y) {
   const n = vis.nudoBajo(x, y); if (n) return { tipo: 'nudo', id: n.id, p: [n.x, n.y, n.z] };
-  const tr = vis.barraBajo(x, y, false, q => !esTirante(q.sec)), b = tr && M.pieza(tr.id), s = paso(); // se mide sobre la barra completa
+  const tr = vis.barraBajo(x, y, false, q => !esTirante(q.sec) && !esPantalla(q.sec)), b = tr && M.pieza(tr.id), s = paso(); // se mide sobre la barra completa
   if (b) {
     let t = vis.puntoEnBarra(b, x, y);
     if (t !== null) {
@@ -344,50 +347,58 @@ function puntoBajo(x, y) {
       if (t > 1e-6 && t < 1 - 1e-6) return { tipo: 'barra', id: b.id, p: V.add(a, V.mul(u, t)) };
     }
   }
-  const p = vis.enPlano(x, y); return p && { tipo: 'plano', p: s ? vis.ajustar(p, s) : p };
+  const p = vis.enPlano(x, y), w = vis.pantallaBajo(x, y, p), h = w && puntoEnPantalla(w, vis.rayo(x, y), s, p); if (h) return { tipo: 'pantalla', id: M.pieza(w.b.id).id, p: h.p };
+  return p && { tipo: 'plano', p: s ? vis.ajustar(p, s) : p };
 }
 function apuntar(x, y) {
   if (herr === 'reparto') return apuntarReparto(x, y);
   if (herr === 'copia') return apuntarCopia(x, y);
   if (herr === 'cercha') return apuntarCercha(x, y);
+  if (herr === 'pantalla') return apuntarPantalla(x, y);
   if (herr === 'nave') return;
   if (herr === 'vista') return apuntarVista(x, y);
   if (herr === 'cruz') return apuntarCruz(x, y);
+  if (herr === 'extremo') return apuntarExtremo(x, y);
+  if (herr === 'sel') capa.style.cursor = asaBajo(x, y) ? 'grab' : 'default';
   if (herr === 'tomar') { const b = vis.barraBajo(x, y, true); vis.previo = null; vis.resalte = b ? b.id : null; $('#cursor').textContent = b ? `${M.nombreBarra(b.id)}   ${nombreSeccion(b.sec)}, ${b.sec.grado}` : ''; return vis.pedir(); }
   const q = herr === 'sel' ? null : puntoBajo(x, y);
   vis.previo = q ? { ...q, desde: herr === 'barra' && desde ? M.pos(desde) : null } : null;
-  $('#cursor').textContent = q ? `X ${fix(q.p[0])}   Y ${fix(q.p[1])}   Z ${fix(q.p[2])}${q.tipo === 'nudo' ? '   N' + q.id : q.tipo === 'barra' ? '   sobre B' + q.id : ''}` : ''; vis.pedir();
+  $('#cursor').textContent = q ? `X ${fix(q.p[0])}   Y ${fix(q.p[1])}   Z ${fix(q.p[2])}${q.tipo === 'nudo' ? '   N' + q.id : q.tipo === 'barra' ? '   sobre B' + q.id : q.tipo === 'pantalla' ? '   en el muro B' + q.id : ''}` : ''; vis.pedir();
 }
 capa.addEventListener('contextmenu', e => e.preventDefault());
 capa.addEventListener('pointerdown', e => {
   e.preventDefault(); capa.focus({ preventScroll: true }); try { capa.setPointerCapture(e.pointerId); } catch { /* puntero sintético */ }
-  const [x, y] = xy(e); arr = { x, y, x0: x, y0: y, modo: e.button === 2 && !e.shiftKey ? 'girar' : e.button === 0 ? 'clic' : 'mover', movido: false };
+  const [x, y] = xy(e); arr = { x, y, x0: x, y0: y, modo: e.button === 2 && !e.shiftKey ? 'girar' : e.button === 0 ? 'clic' : 'mover', movido: false, asa: e.button === 0 ? asaBajo(x, y) : null };
 });
 capa.addEventListener('pointermove', e => {
   const [x, y] = xy(e); if (!arr) return apuntar(x, y);
   if (Math.hypot(x - arr.x0, y - arr.y0) > 4) arr.movido = true;
   if (arr.modo === 'girar' && !arr.movido) return; // aún puede ser un clic derecho
   if (arr.modo === 'girar') vis.orbitar(x - arr.x, y - arr.y); else if (arr.modo === 'mover') vis.desplazar(x - arr.x, y - arr.y);
-  else if (herr !== 'sel' && !(herr === 'copia' && cop.pick === 'parte')) apuntar(x, y); else if (arr.movido) { vis.ventana = [arr.x0, arr.y0, x, y]; vis.pedir(); }
+  else if (arr.asa) { const w = arr.movido && muroSel(); if (w) { capa.style.cursor = 'grabbing'; previoExtremo(w, arr.asa, x, y); } } else if (herr !== 'sel' && !(herr === 'copia' && cop.pick === 'parte')) apuntar(x, y); else if (arr.movido) { vis.ventana = [arr.x0, arr.y0, x, y]; vis.pedir(); }
   arr.x = x; arr.y = y;
 });
-capa.addEventListener('pointercancel', () => { arr = null; vis.ventana = null; vis.pedir(); });
+function dejarAsa() { if (arr && arr.asa) { vis.guia = null; mur.L = null; $('#cursor').textContent = ''; capa.style.cursor = 'default'; } arr = null; vis.pedir(); }
+capa.addEventListener('pointercancel', () => { vis.ventana = null; dejarAsa(); });
 capa.addEventListener('pointerleave', () => { if (!arr) { vis.previo = vis.resalte = null; $('#cursor').textContent = ''; vis.pedir(); } });
 capa.addEventListener('pointerup', e => {
   const a = arr; arr = null; if (!a) return; const [x, y] = xy(e);
   if (a.modo === 'girar' && !a.movido) return clicDerecho(x, y, e.clientX, e.clientY);
   if (a.modo !== 'clic') return; const sumar = e.ctrlKey || e.shiftKey;
+  if (a.asa && muroSel()) { capa.style.cursor = 'default'; if (a.movido) return soltarExtremo(muroSel(), a.asa); if (!sumar && !vis.nudoElegido(x, y)) return empezarExtremo(a.asa); }
   if (herr === 'sel') {
     if (vis.ventana) { const v = vis.enVentana(vis.ventana); vis.ventana = null; if (!sumar) { sel.nudos.clear(); sel.barras.clear(); } v.nudos.forEach(i => sel.nudos.add(i)); v.barras.forEach(i => sel.barras.add(i)); return refrescar(); }
     const n = vis.nudoElegido(x, y), b = !n && vis.barraBajo(x, y, true);
-    if (n) elegir('nudos', n.id, sumar); else if (b) elegir('barras', b.id, sumar); else if (!sumar) { sel.nudos.clear(); sel.barras.clear(); refrescar(); }
+    const z = !n && !b && zapataBajo(x, y); if (n) elegir('nudos', n.id, sumar); else if (b) elegir('barras', b.id, sumar); else if (z) elegir('nudos', z, sumar); else if (!sumar) { sel.nudos.clear(); sel.barras.clear(); refrescar(); }
     return;
   }
   if (herr === 'reparto') return pincharReparto(x, y);
   if (herr === 'cercha') return pincharCercha(x, y);
+  if (herr === 'pantalla') return pincharPantalla(x, y);
   if (herr === 'nave') return;
   if (herr === 'vista') return pincharVista(x, y);
   if (herr === 'cruz') return pincharCruz(x, y);
+  if (herr === 'extremo') return pincharExtremo(x, y);
   if (herr === 'copia') { if (vis.ventana) { const v = vis.ventana; vis.ventana = null; return ventanaCopia(v); } return pincharCopia(x, y); }
   if (herr === 'tomar') { const b = vis.barraBajo(x, y, true); if (!b) return pista('Ahí no hay ninguna barra. Pincha sobre una.', true); if (edSec) hacer(() => M.asignar([...sel.barras], clon(b.sec))); else tomarSeccion(b); return salirTomar(); }
   const q = puntoBajo(x, y); if (!q) return pista('El plano de trabajo se ve de canto. Gira la vista o cambia de plano.', true);
@@ -460,7 +471,7 @@ document.addEventListener('keydown', e => {
   if (c && k === 'z') { e.preventDefault(); e.shiftKey ? M.rehacer() : deshacer(); } else if (c && k === 'y') { e.preventDefault(); M.rehacer(); }
   else if (c && k === 'a') { e.preventDefault(); todo(); }
   else if (c || e.altKey) return;
-  else if (k === 'escape') { if (herr === 'tomar') salirTomar(); else if (desde) soltarBarra(); else if (herr !== 'sel') usar('sel'); else { sel.nudos.clear(); sel.barras.clear(); refrescar(); } }
+  else if (k === 'escape') { if (arr && arr.asa) dejarAsa(); else if (herr === 'tomar') salirTomar(); else if (desde) soltarBarra(); else if (herr !== 'sel') usar('sel'); else { sel.nudos.clear(); sel.barras.clear(); refrescar(); } }
   else if (k === 'delete') borrarSel(); else if (k === 's') usar('sel'); else if (k === 'n') usar('nudo'); else if (k === 'b') usar('barra'); else if (k === 'f') vis.encuadrar();
 });
 
